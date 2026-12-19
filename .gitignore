@@ -1,6 +1,7 @@
 # Local repositories
 /drafts/
 /examples/
+/skills/
 
 # Rebuildable output
 /dist/

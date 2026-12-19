@@ -33,7 +33,7 @@ function checkPublic() {
   for (const file of list('--cached', '--ignored', '--exclude-per-directory=.gitignore'))
     problems.add('已跟踪应排除的文件 ' + file)
   for (const file of tracked) {
-    if (/^(drafts|examples|\.jing|dist|dist-demo|node_modules|docs\/screenshots)\//i.test(file))
+    if (/^(drafts|examples|skills|\.jing|dist|dist-demo|node_modules|docs\/screenshots)\//i.test(file))
       problems.add('本地目录进入了主仓库 ' + file)
   }
 
