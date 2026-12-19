@@ -5,7 +5,25 @@ import { z } from 'zod'
 const str = z.string().min(1),
   point = z.number().min(0).max(100)
 const hotspot = z.object({ title: str, description: str, target: str.optional() })
-const part = z.object({ node: str, label: str, description: str, target: str.optional() })
+const part = z.object({
+  node: str,
+  also: z.array(str).optional(),
+  label: str,
+  description: str,
+  target: str.optional(),
+})
+const slider = z
+  .object({
+    clip: str,
+    min: z.number(),
+    max: z.number(),
+    initial: z.number(),
+    unit: z.string().default(''),
+  })
+  .refine(
+    ({ min, max, initial }) => min < max && min <= initial && initial <= max,
+    '滑杆范围或初始位置无效',
+  )
 const gallery = z.array(z.object({ src: str, alt: str, caption: str.optional() })).min(1)
 const image = (src: string, alt: string) =>
   `<a class="zoom" href="${h(src)}"><img loading="lazy" decoding="async" src="${h(src)}" alt="${h(alt)}"></a>`
@@ -102,18 +120,42 @@ export function component(
       <details open><summary>数据表</summary><table><thead><tr><th>${xl}</th><th>${yl}</th></tr></thead><tbody>${data.map((r) => `<tr><td>${h(r[x] ?? '—')}</td><td>${h(r[y] ?? '—')}</td></tr>`).join('')}</tbody></table></details>${caption(xl)}</figure>`
     }
     case 'Model3D': {
-      const { src: file, names } = a.model(prop('src'))
-      const parts = p.parts ? z.object({ parts: z.array(part) }).parse(a.json(p.parts)).parts : []
-      const bound = parts.map((v) => {
+      const { src: file, names, animations } = a.model(prop('src'))
+      const config = p.parts
+        ? z
+            .object({ parts: z.array(part), sliders: z.array(slider).min(1).optional() })
+            .parse(a.json(p.parts))
+        : { parts: [] }
+      const { parts, sliders } = config
+      const used = new Set<string>()
+      function resolveNode(node: string) {
         const choices = names.filter((n) =>
-          v.node.includes('/') ? n === v.node : n.split('/').at(-1) === v.node,
+          node.includes('/') ? n === node : n.split('/').at(-1) === node,
         )
-        if (choices.length !== 1) throw Error('模型节点缺失或重名，请使用唯一节点路径 ' + v.node)
+        if (choices.length !== 1) throw Error('模型节点缺失或重名，请使用唯一节点路径 ' + node)
+        if (used.has(choices[0])) throw Error('部件重复绑定模型节点 ' + node)
+        used.add(choices[0])
+        return choices[0]
+      }
+      const bound = parts.map((v) => {
         const t = v.target ? target(v.target) : null
-        return { ...v, node: choices[0], url: t?.url, title: t?.title }
+        return {
+          ...v,
+          node: resolveNode(v.node),
+          also: v.also?.map(resolveNode),
+          url: t?.url,
+          title: t?.title,
+        }
       })
-      return `<figure class="viewer box" data-src="${file}" data-parts="${h(JSON.stringify(bound))}"><div class="stage"><img class="poster" src="${a.file(prop('poster'))}" alt="${h(prop('alt'))}"><button class="load primary">加载三维模型</button></div>
-      <div role="status" class="status"></div><div class="controls"></div>${caption(p.alt)}<details class="parts" ${parts.length ? '' : 'hidden'}><summary>部件列表</summary>${bound.map((v, i) => `<div><button data-part="${i}">${h(v.label)}</button> ${h(v.description)} ${v.url ? `<a href="${v.url}">${h(v.title)} ↗</a>` : ''}</div>`).join('')}</details></figure>`
+      const clips = new Set<string>()
+      for (const { clip } of sliders ?? []) {
+        if (clips.has(clip) || animations.filter((name) => name === clip).length !== 1)
+          throw Error('滑杆对应的动画片段缺失或重名 ' + clip)
+        clips.add(clip)
+      }
+      const manual = sliders ? ` data-sliders="${h(JSON.stringify(sliders))}"` : ''
+      return `<figure class="viewer box" data-src="${file}" data-parts="${h(JSON.stringify(bound))}"${manual}><div class="stage"><img class="poster" src="${a.file(prop('poster'))}" alt="${h(prop('alt'))}"><button class="load primary">加载三维模型</button></div>
+      <div role="status" class="status"></div><div class="controls"></div>${sliders ? '' : caption(p.alt)}<details class="parts" ${parts.length ? '' : 'hidden'}><summary>部件列表</summary>${bound.map((v, i) => `<div><button data-part="${i}">${h(v.label)}</button> ${h(v.description)} ${v.url ? `<a href="${v.url}">${h(v.title)} ↗</a>` : ''}</div>`).join('')}</details>${sliders ? caption(p.alt) : ''}</figure>`
     }
     default:
       throw Error('未注册组件 ' + name)

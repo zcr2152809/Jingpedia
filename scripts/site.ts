@@ -3,10 +3,13 @@ import path from 'node:path'
 import fs from 'node:fs'
 import http from 'node:http'
 import { once } from 'node:events'
+import { pipeline } from 'node:stream/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 import mime from 'mime'
 import { watch } from 'chokidar'
 import { build as bundle } from 'esbuild'
 import * as pagefind from 'pagefind'
+import { SyncConflictError } from '../src/lib/catalog.ts'
 import { scan } from '../src/lib/content.ts'
 import { pages } from '../src/lib/pages.ts'
 import { h } from '../src/lib/base.ts'
@@ -51,12 +54,12 @@ export async function generate(c: Settings, devVersion?: number) {
   if (book.errors.length && !dev) throw Error(book.errors.join('\n'))
   const rendered = pages(book, devVersion)
   if (fs.existsSync(out)) {
-    if (
-      fs.lstatSync(out).isSymbolicLink() ||
-      (!fs.existsSync(path.join(out, '.jingpedia')) && fs.readdirSync(out).length)
-    )
-      throw Error('请先移走非本项目输出目录 ' + out)
-    fs.rmSync(out, { recursive: true, force: true })
+    if (fs.lstatSync(out).isSymbolicLink()) throw Error('请先移走非本项目输出目录 ' + out)
+    if (fs.readdirSync(out).length) {
+      if (!fs.existsSync(path.join(out, '.jingpedia')))
+        throw Error('请先移走非本项目输出目录 ' + out)
+      fs.rmSync(out, { recursive: true, force: true })
+    }
   }
   save(out + '/.jingpedia', 'generated')
   await bundle({
@@ -120,38 +123,91 @@ export async function generate(c: Settings, devVersion?: number) {
           throw Error(file + ' 无效链接 ' + key)
       }
     }
-  console.log(`${out} · ${book.entries.length} 篇 · ${Math.round(performance.now() - start)} ms`)
+  console.log(
+    `${path.relative('.', out)} · ${book.entries.length} 篇 · ${Math.round(performance.now() - start)} ms`,
+  )
   return book
 }
+
+// Each dev build owns a fresh directory. Never empty the directory being served,
+// or share it with another watcher (even when both use the same port preference).
+function devOutput(prefix: string) {
+  fs.mkdirSync(path.dirname(prefix), { recursive: true })
+  const dir = fs.mkdtempSync(path.resolve(prefix) + '-')
+  const readers = new Set<Promise<void>>()
+  return {
+    dir,
+    readers,
+    async dispose() {
+      await Promise.allSettled(readers)
+      try {
+        await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5 })
+      } catch (error) {
+        console.warn('未能清理旧预览缓存 ' + dir, error)
+      }
+    },
+  }
+}
+
 export async function serve(c: Settings, port = 0) {
-  const { out, dev } = c
+  const { dev } = c
   const base = siteBase(c.basePath)
-  if (!dev && !fs.existsSync(out + '/index.html'))
+  if (!dev && !fs.existsSync(c.out + '/index.html'))
     throw Error('请先运行 pnpm build' + (c.demo ? ':demo' : ''))
+  let current: ReturnType<typeof devOutput> | undefined
+  const cleanups = new Set<Promise<void>>()
+  function retire(output: ReturnType<typeof devOutput>) {
+    const done = output.dispose().finally(() => cleanups.delete(done))
+    cleanups.add(done)
+  }
+  let running: Promise<void> | undefined
   let failure = '',
     change = Date.now(),
-    running = false,
+    closed = false,
     pending = false
-  async function update() {
-    if (running) {
-      pending = true
-      return
-    }
-    running = true
+  async function rebuild(retry = true): Promise<void> {
+    let next: ReturnType<typeof devOutput> | undefined
     try {
+      next = devOutput(c.out)
       // The first poll may arrive after the next save. Identify the HTML that was served.
-      await generate(c, change + 1)
+      await generate({ ...c, out: next.dir }, change + 1)
+      if (current) retire(current)
+      current = next
       failure = ''
     } catch (e) {
+      if (next) retire(next)
+      // A simultaneous save or another watcher assigning an ID can invalidate the scan.
+      const code = (e as NodeJS.ErrnoException).code
+      if (
+        retry &&
+        (e instanceof SyncConflictError ||
+          code === 'EPERM' ||
+          code === 'EBUSY' ||
+          code === 'ENOENT')
+      ) {
+        await delay(150)
+        if (!closed) await rebuild(false)
+        return
+      }
       failure = h((e as Error).message)
       console.error(e)
     }
     change++
-    running = false
-    if (pending) {
-      pending = false
-      await update()
+  }
+  function update() {
+    if (closed) return
+    if (running) {
+      pending = true
+      return running
     }
+    running = rebuild().finally(() => {
+      running = undefined
+      if (pending) {
+        pending = false
+        update()
+      }
+    })
+    return running
   }
   const watcher = dev
     ? watch([c.root, 'src/client', 'src/style.css', 'src/media.css'], {
@@ -189,7 +245,6 @@ export async function serve(c: Settings, port = 0) {
         res.end(String(change))
         return
       }
-      while (running) await new Promise((r) => setTimeout(r, 20))
       if (/[:\\\0]/.test(key) || key.split('/').some((p) => p.startsWith('.'))) {
         res.writeHead(400).end()
         return
@@ -200,6 +255,8 @@ export async function serve(c: Settings, port = 0) {
           .end('<pre>' + failure + '</pre><script>setTimeout(()=>location.reload(),1500)</script>')
         return
       }
+      const snapshot = current
+      const out = snapshot?.dir ?? c.out
       let file = out + key,
         status = 200
       if (fs.statSync(file, { throwIfNoEntry: false })?.isDirectory()) {
@@ -232,10 +289,15 @@ export async function serve(c: Settings, port = 0) {
         'Content-Length': end - start + 1,
       })
       if (req.method === 'HEAD' || size === 0) res.end()
-      else
-        fs.createReadStream(file, { start, end })
-          .on('error', () => res.destroy())
-          .pipe(res)
+      else {
+        const transfer = pipeline(fs.createReadStream(file, { start, end }), res)
+        snapshot?.readers.add(transfer)
+        try {
+          await transfer
+        } finally {
+          snapshot?.readers.delete(transfer)
+        }
+      }
     } catch {
       if (!res.headersSent) res.writeHead(400)
       res.end()
@@ -257,10 +319,14 @@ export async function serve(c: Settings, port = 0) {
   return {
     url,
     async close() {
+      closed = true
       clearTimeout(timer)
       await watcher?.close()
-      server.closeAllConnections()
       server.close()
+      server.closeAllConnections()
+      await running
+      if (current) retire(current)
+      await Promise.all(cleanups)
     },
   }
 }
@@ -287,6 +353,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!c.demo) report(c.out)
   } else {
     if (action === 'preview') await generate(c)
-    await serve(c, Number(process.env.PORT) || (action === 'dev' ? 4321 : 4121) + Number(c.demo))
+    const server = await serve(
+      c,
+      Number(process.env.PORT) || (action === 'dev' ? 4321 : 4121) + Number(c.demo),
+    )
+    if (c.dev) {
+      process.once('SIGINT', server.close)
+      process.once('SIGTERM', server.close)
+    }
   }
 }

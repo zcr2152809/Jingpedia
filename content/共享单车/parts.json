@@ -1,0 +1,120 @@
+{
+  "sliders": [
+    {
+      "clip": "转向",
+      "min": -24,
+      "max": 24,
+      "initial": 0,
+      "unit": "°"
+    },
+    {
+      "clip": "踩踏",
+      "min": 0,
+      "max": 360,
+      "initial": 0,
+      "unit": "°"
+    }
+  ],
+  "parts": [
+    {
+      "node": "Steering/WindShields",
+      "label": "硬质挡风壳",
+      "description": "左右两只壳的开口朝向骑车人。隐藏它们，看看握把前面还留了多少空间给手指和刹把。"
+    },
+    {
+      "node": "Steering/Handlebar",
+      "label": "车把与握把",
+      "description": "双手握在左右两端。握把离转向轴越远，施加同样的切向力，产生的转向力矩越大。"
+    },
+    {
+      "node": "Steering/Levers",
+      "label": "刹把与刹车线",
+      "description": "握住车把，手指把弯杆拉向握把。刹把绕小轴转动，拉紧刹车线。"
+    },
+    {
+      "node": "Steering/Fork",
+      "label": "把立与前叉",
+      "description": "把立连接车把和前叉的上管。两根叉腿夹住前轮轴，转动车把时，前轮就换了朝向。"
+    },
+    {
+      "node": "Frame",
+      "label": "车架",
+      "description": "白色斜管连接车头和中轴。拖动转向滑杆时，车把和前轮一起转，车架保持不动。"
+    },
+    {
+      "node": "Saddle",
+      "label": "座垫与座管",
+      "description": "座垫下方的金属弓连接座管。银色座管插入车架的立管，管口的夹具固定高度。"
+    },
+    {
+      "node": "Pedals",
+      "label": "脚踏与曲柄",
+      "description": "左右曲柄相差半圈。踩下脚踏，曲柄带着牙盘一起绕中轴转动。"
+    },
+    {
+      "node": "ChainCover",
+      "label": "链罩",
+      "description": "这片黄色外壳遮住上方的一段链条和大部分牙盘。试试「隐藏部件」。"
+    },
+    {
+      "node": "Transmission",
+      "label": "牙盘、链条与后链轮",
+      "description": "牙盘有 40 齿，后链轮有 20 齿。拖动踩踏滑杆，观察链条上那一节黄色链节的走向。"
+    },
+    {
+      "node": "Steering/FrontWheel",
+      "label": "前轮",
+      "description": "轮胎包住轮圈，交叉的辐条把轮圈连到中心的花鼓。前轮既能绕轮轴滚动，又能随前叉转向。"
+    },
+    {
+      "node": "RearWheel",
+      "label": "后轮",
+      "description": "在这个模型中，曲柄转一圈，后链轮带动后轮转两圈。"
+    },
+    {
+      "node": "Steering/FrontWheel/FrontRotor/FrontReflector1",
+      "also": [
+        "Steering/FrontWheel/FrontRotor/FrontReflector0",
+        "RearWheel/RearRotor/RearReflector0",
+        "RearWheel/RearRotor/RearReflector1"
+      ],
+      "label": "辐条反光片",
+      "description": "夹在辐条上的橙黄色小片。车灯从侧面照过来时，它会把一部分光反射回光源方向，让人更容易看见车轮。"
+    },
+    {
+      "node": "Steering/FrontBrake",
+      "label": "前轮制动器",
+      "description": "在前轮花鼓旁，转到单车的另一面就能看见。制动时，前叉承受来自制动器的反作用力矩。"
+    },
+    {
+      "node": "RearBrake",
+      "label": "后轮制动器",
+      "description": "安装在后轮轴附近，作用在转动的轮毂上。制动器内部的摩擦件在模型中省略。"
+    },
+    {
+      "node": "Lock",
+      "label": "后轮锁",
+      "description": "跨在后轮上方。锁闭时，锁舌穿过辐条之间的空隙，限制车轮转动。"
+    },
+    {
+      "node": "Steering/Basket",
+      "label": "前车筐",
+      "description": "沿着两边细长的支架找到前轮轴。这种安装方式让车筐跟着前叉一起转动。"
+    },
+    {
+      "node": "Steering/FrontGuard",
+      "label": "前挡泥板",
+      "description": "沿前轮上缘弯曲，挡住轮胎带起的泥水。它随前叉转向，却不随轮胎滚动。"
+    },
+    {
+      "node": "RearGuard",
+      "label": "后挡泥板",
+      "description": "固定在车架上，覆盖后轮上方和后方的一段圆弧，末端装有红色反光片。"
+    },
+    {
+      "node": "Steering",
+      "label": "转向总成",
+      "description": "拖动转向滑杆，车把、挡风壳、前叉、前轮和车筐一起绕同一根倾斜的轴转动。"
+    }
+  ]
+}

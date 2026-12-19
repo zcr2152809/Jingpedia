@@ -58,6 +58,8 @@ type Change = { file: string; before?: string; after: string }
 export const norm = (s: string) => s.normalize('NFC').toLowerCase()
 export const format = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+export class SyncConflictError extends Error {}
+
 function save({ file, before, after }: Change) {
   if (before === after) return
   const temp = path.join(path.dirname(file), '.jing-' + randomBytes(8).toString('hex'))
@@ -68,7 +70,7 @@ function save({ file, before, after }: Change) {
   try {
     const stat = fs.lstatSync(file, { throwIfNoEntry: false })
     if (stat ? !stat.isFile() || fs.readFileSync(file, 'utf8') !== before : before != null)
-      throw Error(file + ' 同步时文件已改变，请重试')
+      throw new SyncConflictError(file + ' 同步时文件已改变，请重试')
     fs.renameSync(temp, file)
   } finally {
     if (fs.existsSync(temp)) fs.unlinkSync(temp)

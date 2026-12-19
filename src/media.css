@@ -193,6 +193,97 @@ audio {
   background: var(--wash);
   padding: 10px;
 }
+.viewer[data-sliders] {
+  container-type: inline-size;
+}
+.viewer[data-sliders] .stage {
+  scroll-margin-top: 112px;
+}
+.viewer[data-sliders]:fullscreen .stage {
+  scroll-margin-top: 0;
+}
+.viewer[data-sliders] .controls:not(:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 26px;
+  margin-top: 12px;
+}
+.viewer[data-sliders] .anim label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 4.3em;
+  align-items: center;
+  gap: 12px;
+  font: 14px/1.5 var(--sans);
+  color: var(--secondary);
+}
+.viewer[data-sliders] .anim input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  accent-color: var(--accent);
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.viewer[data-sliders] output {
+  text-align: right;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.viewer[data-sliders] .partInfo {
+  grid-column: 1 / -1;
+  border-radius: 5px;
+  padding: 12px 14px;
+  line-height: 1.7;
+}
+.viewer[data-sliders] .partInfo .tools {
+  margin: 10px 0 0;
+}
+.viewer[data-sliders] .parts {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 14px;
+}
+.viewer[data-sliders] .parts > div {
+  display: grid;
+  grid-template-columns: 11em 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.viewer[data-sliders] figcaption {
+  margin-top: 6px;
+  color: var(--mute);
+}
+.viewer[data-sliders] canvas {
+  cursor: grab;
+}
+.viewer[data-sliders] canvas:active {
+  cursor: grabbing;
+}
+@container (max-width: 550px) {
+  .viewer[data-sliders] .controls:not(:empty) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .viewer[data-sliders] .controls > .tools {
+    margin: 0;
+    justify-content: center;
+  }
+  .viewer[data-sliders] .anim input {
+    height: 38px;
+  }
+  .viewer[data-sliders] .partInfo .tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .viewer[data-sliders] .parts > div {
+    display: block;
+  }
+  .viewer[data-sliders] .parts button {
+    margin-right: 6px;
+  }
+}
 @media (max-width: 550px) {
   figure {
     margin: 18px 0 22px;

@@ -187,6 +187,48 @@ describe('构建阻断', () => {
     md('Human/Ref', '[x](../NAME/)')
     expect(scan(root).errors.join()).toMatch(/冲突|候选/)
   })
+  it('手动模型检查独立动画、初始位置与额外节点', () => {
+    const { root, write } = temp()
+    write(
+      '车/index.mdx',
+      '---\ntitle: 车\n---\n<Model3D src="./car.gltf" alt="车" poster="./car.png" parts="./parts.json" />',
+    )
+    write('车/car.png', 'fixture')
+    write(
+      '车/car.gltf',
+      JSON.stringify({
+        asset: { version: '2.0' },
+        scenes: [{ nodes: [0, 1] }],
+        meshes: [{}],
+        nodes: [{ name: 'Front' }, { name: 'Rear' }],
+        animations: [{ name: '转向' }, { name: '踩踏' }],
+      }),
+    )
+    const parts = [{ node: 'Front', also: ['Rear'], label: '反光片', description: '同组' }]
+    const sliders = [
+      { clip: '转向', min: -24, max: 24, initial: 0 },
+      { clip: '踩踏', min: 0, max: 360, initial: 0 },
+    ]
+    function read() {
+      write('车/parts.json', JSON.stringify({ parts, sliders }))
+      return scan(root)
+    }
+    const book = read()
+    expect(book.errors).toEqual([])
+    expect(book.entries[0].body).toContain('data-sliders=')
+    expect(book.entries[0].body).toContain('Rear')
+    parts[0].also[0] = 'Lost'
+    expect(read().errors.join()).toContain('Lost')
+    parts[0].also[0] = 'Front'
+    expect(read().errors.join()).toContain('重复绑定')
+    parts[0].also[0] = 'Rear'
+    sliders[1].clip = '转向'
+    expect(read().errors.join()).toContain('重名')
+    sliders[1].clip = '不存在'
+    expect(read().errors.join()).toContain('不存在')
+    sliders[1].initial = -1
+    expect(read().errors.join()).toContain('初始位置')
+  })
   it('缺贴图、非法依赖、歧义节点、损坏模型', async () => {
     const { root, write } = temp()
     write(
