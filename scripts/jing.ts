@@ -17,7 +17,6 @@ const help = `Jingpedia · 本地只读查询
 
 条目可用永久 ID、标题、英文名、别名或库内目录。含空格的参数请加引号。
   --demo     查询演示库（默认正式库）
-  --drafts   包含所选库内 draft: true 的子树，仍不读取 drafts/ 工作区
   --json     输出结构化数据
   -h, --help 显示帮助
 
@@ -32,7 +31,6 @@ function options(args: string[]) {
       help: { type: 'boolean', short: 'h' },
       json: { type: 'boolean' },
       demo: { type: 'boolean' },
-      drafts: { type: 'boolean' },
       section: { type: 'string' },
       limit: { type: 'string' },
       offset: { type: 'string' },
@@ -76,13 +74,13 @@ function options(args: string[]) {
     } else if (command === 'read') query = { command, key, section: values.section?.trim() }
     else query = { command, key }
   }
-  return { query, root: values.demo ? 'examples/content' : 'content', drafts: !!values.drafts }
+  return { query, root: values.demo ? 'examples/content' : 'content' }
 }
 
 type Result = ReturnType<typeof queryBook>
 type Entry = Extract<Result, { command: 'read' }>['entry']
 function label(e: Entry) {
-  return (e.draft ? '【草稿】' : '') + e.title + '  [' + (e.id ?? '未同步 · ' + e.dir) + ']'
+  return e.title + '  [' + (e.id ?? '未同步 · ' + e.dir) + ']'
 }
 function display(r: Result) {
   if (r.command === 'tree') {
@@ -145,18 +143,13 @@ try {
   const opts = options(args)
   if (!opts) console.log(json ? JSON.stringify({ help }) : help)
   else {
-    const { query, root, drafts } = opts
+    const { query, root } = opts
     const source = path.resolve(import.meta.dirname, '..', root)
     if (!existsSync(source)) throw new QueryError('找不到所选内容目录 ' + root + '，请核对本地库。')
-    const result = queryBook(source, query, drafts)
-    if (json) console.log(JSON.stringify({ root, drafts, ...result }))
+    const result = queryBook(source, query)
+    if (json) console.log(JSON.stringify({ root, ...result }))
     else {
-      console.log(
-        (root === 'content' ? '正式库' : '演示库') +
-          (drafts ? '（含草稿）' : '') +
-          '\n' +
-          display(result),
-      )
+      console.log((root === 'content' ? '正式库' : '演示库') + '\n' + display(result))
       for (const message of result.warnings) console.error('注意  ' + message)
     }
   }

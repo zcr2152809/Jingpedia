@@ -39,6 +39,7 @@ export class Assets {
     public root: string,
     public dir: string,
     private readonly jsonSources?: Set<string>,
+    private readonly basePath = '',
   ) {}
   protected resolve(ref: string, dir = this.dir) {
     return relative(dir, ref)
@@ -56,7 +57,7 @@ export class Assets {
     if (path.relative(fs.realpathSync.native(this.root), actual).split(path.sep).join('/') !== id)
       throw Error('请核对资源路径大小写 ' + id)
     this.files.set('media/' + id, src)
-    return '/media/' + encode(id)
+    return this.basePath + '/media/' + encode(id)
   }
   json(ref: string) {
     if (!/\.json$/i.test(ref)) throw Error('需要 JSON 文件 ' + ref)

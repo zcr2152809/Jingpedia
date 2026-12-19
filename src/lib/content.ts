@@ -39,6 +39,7 @@ export type Book = {
   errors: string[]
   demo: boolean
   dev: boolean
+  basePath: string
 }
 const parser = (jsx: boolean) => {
   const p = unified().use(markdown).use(gfm).use(math)
@@ -98,12 +99,13 @@ function wikiLinks(node: any, byId: Map<string, Entry>) {
 }
 
 // Read Markdown without rendering HTML or opening every media file. Only the site passes an indexFile.
-export function openBook(root: string, dev = false, indexFile?: string) {
-  const { records, drafts, draftPaths, errors, pending, needsSync } = catalog(root, dev, indexFile)
+export function openBook(root: string, indexFile?: string, basePath = '') {
+  const { records, errors, pending, needsSync } = catalog(root, indexFile)
   const sources = new Map(records.map((r) => [r.dir, r.markdown]))
   const trees = new Map<string, { tree: any; markdown: string } | undefined>()
   const all: Entry[] = records.map(({ markdown, ...item }) => ({
     ...item,
+    url: basePath + item.url,
     entry: markdown !== undefined,
     description: item.description ?? '',
     lead: item.description,
@@ -168,7 +170,6 @@ export function openBook(root: string, dev = false, indexFile?: string) {
   }
   function target(to: string, anchor = '', viaPath = to.includes('/')) {
     const t = viaPath ? byPath.get(to) : byId.get(to)
-    if ((viaPath ? draftPaths : drafts).has(to)) throw Error('目标是未公开草稿 ' + to)
     if (!t) {
       const possible = all
         .filter(
@@ -192,7 +193,7 @@ export function openBook(root: string, dev = false, indexFile?: string) {
       throw Error('失效锚点 #' + anchor + '，可用 ' + t.headings.map((v) => v.id).join('、'))
     return t
   }
-  return { all, roots, byId, byPath, errors, pending, needsSync, article, target, draftPaths }
+  return { all, roots, byId, byPath, errors, pending, needsSync, article, target }
 }
 
 export function parseLink(dir: string, href: string) {
@@ -218,11 +219,17 @@ export function componentProps(n: any) {
   return props
 }
 
-export function scan(root: string, demo = false, dev = false, indexFile?: string): Book {
+export function scan(
+  root: string,
+  demo = false,
+  dev = false,
+  indexFile?: string,
+  basePath = '',
+): Book {
   const { all, roots, byId, byPath, errors, needsSync, article, target } = openBook(
     root,
-    dev,
     indexFile,
+    basePath,
   )
   if (needsSync) errors.push('存在未分配永久 ID 的条目，请先运行同步命令。首个文件 ' + needsSync)
   const files = new Map<string, string>()
@@ -232,7 +239,7 @@ export function scan(root: string, demo = false, dev = false, indexFile?: string
   for (const item of entries) {
     const { dir, file } = item,
       tree = article(item)?.tree,
-      assets = new Assets(root, dir, jsonSources)
+      assets = new Assets(root, dir, jsonSources, basePath)
     if (!tree) continue
     item.related = item.related.map((ref) => {
       try {
@@ -284,5 +291,5 @@ export function scan(root: string, demo = false, dev = false, indexFile?: string
     item.body = String(render.stringify(render.runSync(tree)))
     for (const [dest, src] of assets.files) files.set(dest, src)
   }
-  return { all, entries, roots, byPath, byId, files, jsonSources, errors, demo, dev }
+  return { all, entries, roots, byPath, byId, files, jsonSources, errors, demo, dev, basePath }
 }

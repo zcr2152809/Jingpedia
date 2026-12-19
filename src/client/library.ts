@@ -1,6 +1,7 @@
 import { h, listing, type Summary } from '../lib/base.ts'
 type Result = Summary & { sections?: { id: string; text: string }[]; snippet?: string; anchor?: string }
 const info = document.documentElement.dataset
+const base = info.base || ''
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 function mark(text: string, q: string) {
   if (!q) return h(text)
@@ -13,7 +14,7 @@ function row(e: Result, q = '') {
   return listing(e, mark(e.title, q), mark(e.snippet || e.description, q), e.anchor)
 }
 async function entries(dev = false): Promise<Result[]> {
-  return (await fetch(dev ? '/search.json' : '/entries.json')).json()
+  return (await fetch(base + (dev ? '/search.json' : '/entries.json'))).json()
 }
 function plain(str: string) {
   const el = document.createElement('textarea')
@@ -79,8 +80,9 @@ export function initSearch() {
         })
       } else {
         try {
-          const file = '/pagefind/pagefind.js'
+          const file = base + '/pagefind/pagefind.js'
           const pf = await import(file)
+          await pf.options({ baseUrl: base + '/' })
           const found = await pf.search(q)
           // Pagefind can match isolated characters of a continuous Chinese keyword.
           const wholeKeyword = /^\p{Script=Han}{2,}$/u.test(q)

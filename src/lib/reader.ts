@@ -20,20 +20,6 @@ type Book = ReturnType<typeof openBook>
 class ReadingAssets extends Assets {
   data: { file: string; value: unknown }[] = []
   animations?: string[]
-  constructor(
-    root: string,
-    dir: string,
-    private hidden: Set<string>,
-  ) {
-    super(root, dir)
-  }
-  protected override resolve(ref: string, dir = this.dir) {
-    const id = super.resolve(ref, dir)
-    for (let parent = path.posix.dirname(id); parent !== '.'; parent = path.posix.dirname(parent)) {
-      if (this.hidden.has(parent)) throw Error('资源位于未公开草稿中')
-    }
-    return id
-  }
   override json(ref: string) {
     const value = super.json(ref)
     this.data.push({ file: path.resolve(this.root, this.resolve(ref)), value })
@@ -55,7 +41,6 @@ function reference(book: Book, root: string, e: Entry, anchor = '') {
     dir: e.dir,
     file: pending && !e.entry ? null : path.resolve(root, e.file),
     url: pending ? null : e.url + (anchor ? '#' + encodeURIComponent(anchor) : ''),
-    draft: e.draft,
     entry: e.entry,
   }
 }
@@ -135,7 +120,7 @@ function inspect(book: Book, root: string, e: Entry, tree: any) {
           kind = node.name
           props = componentProps(node)
         } else return
-        const a = new ReadingAssets(root, e.dir, book.draftPaths)
+        const a = new ReadingAssets(root, e.dir)
         if (kind === 'attachment' && node.type === 'link') a.file(props.src)
         else component(kind, props, a, (id) => resolve(kind, line, id))
         if (props.source) links.push({ kind: 'source', line, url: props.source })
@@ -284,8 +269,8 @@ export type Query =
   | { command: 'read'; key: string; section?: string }
   | { command: 'links' | 'assets'; key: string }
 
-export function queryBook(root: string, q: Query, drafts = false) {
-  const book = openBook(root, drafts)
+export function queryBook(root: string, q: Query) {
+  const book = openBook(root)
   if (book.errors.length) throw new QueryError(book.errors.join('\n'))
   const warnings = book.errors
   const ref = (e: Entry) => reference(book, root, e)

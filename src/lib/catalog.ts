@@ -27,7 +27,6 @@ const schema = z.strictObject({
   english: optional,
   description: optional,
   updated: z.iso.date().optional(),
-  draft: z.boolean().default(false),
   aliases: list,
   related: list,
   sources: z
@@ -100,16 +99,14 @@ function readArticle(raw: string) {
 }
 
 // Only ancestors of actual articles are implicit entries. A media directory never gets metadata.
-export function catalog(root: string, dev: boolean, indexFile?: string) {
+export function catalog(root: string, indexFile?: string) {
   let needsSync: string | undefined
   const errors: string[] = [],
     changes: Change[] = []
   const records = new Map<string, RecordData>(),
     names = new Map<string, string>(),
     ids = new Map<string, string>()
-  const pending = new Set<string>(),
-    drafts = new Set<string>(),
-    draftPaths = new Set<string>()
+  const pending = new Set<string>()
   function readSource(file: string) {
     const bytes = fs.readFileSync(safeFile(root, file))
     if (!isUtf8(bytes)) throw Error(file + ' 请将文件保存为 UTF-8 后再同步')
@@ -198,11 +195,6 @@ export function catalog(root: string, dev: boolean, indexFile?: string) {
     if (parent) {
       item.parentId = parent.id
       item.path = parent.path + ' / ' + item.title
-      item.draft ||= parent.draft
-    }
-    if (!dev && item.draft) {
-      drafts.add(item.id)
-      draftPaths.add(item.dir)
     }
   }
   ordered.sort(
@@ -213,7 +205,7 @@ export function catalog(root: string, dev: boolean, indexFile?: string) {
   )
   if (!errors.length && indexFile) {
     const index = ordered.map(
-      ({ id, title, aliases, dir, file, path, parentId, draft, url, markdown }) => ({
+      ({ id, title, aliases, dir, file, path, parentId, url, markdown }) => ({
         id,
         title,
         aliases,
@@ -221,7 +213,6 @@ export function catalog(root: string, dev: boolean, indexFile?: string) {
         file,
         path,
         parentId,
-        draft,
         url,
         entry: markdown !== undefined,
       }),
@@ -232,18 +223,8 @@ export function catalog(root: string, dev: boolean, indexFile?: string) {
     for (const change of changes) save(change)
     save({ file: indexFile, before, after: JSON.stringify(index, null, 2) + '\n' })
   }
-  // Records were collected children first. Hide ancestors whose only descendants are drafts.
-  const visible = new Set<string>()
-  for (const record of records.values()) {
-    if (drafts.has(record.id) || (record.markdown === undefined && !visible.has(record.dir)))
-      continue
-    visible.add(record.dir)
-    visible.add(path.posix.dirname(record.dir))
-  }
   return {
-    records: ordered.filter((v) => visible.has(v.dir)),
-    drafts,
-    draftPaths,
+    records: ordered,
     errors,
     pending,
     needsSync,

@@ -33,6 +33,26 @@ describe('目录与正文', () => {
     expect(b.all).toHaveLength(0)
     expect(b.entries).toHaveLength(0)
     expect(pages(b).get('index.html')).toContain('第一篇')
+    expect(pages(b).get('index.html')).not.toContain('content/')
+  })
+  it('项目网址只影响网页和搜索链接，本地索引及输出目录仍可直接使用', async () => {
+    const { root, md, write } = temp()
+    const out = root + '-out'
+    dirs.push(out)
+    md('a', '[[target|站内链接]]\n\n![图片](./图.jpg)\n\n[外部](https://example.org/)', 'id: first')
+    md('b', '正文', 'id: target')
+    write('a/图.jpg', 'image')
+    await generate({ root, out, demo: false, dev: false, basePath: '/Jingpedia/' })
+    const read = (file: string) => fs.readFileSync(out + '/' + file, 'utf8')
+    const html = read('entry/first/index.html')
+    expect(html).toContain('href="/Jingpedia/entry/target/"')
+    expect(html).toContain('src="/Jingpedia/media/a/%E5%9B%BE.jpg"')
+    expect(html).toContain('href="https://example.org/"')
+    expect(read('entries.json')).toContain('/Jingpedia/entry/first/')
+    expect(read('404.html')).toContain('href="/Jingpedia/search/"')
+    expect(read('wiki/a/index.html')).toContain('/Jingpedia/entry/first/')
+    expect(fs.readFileSync(root + '/.entries.json', 'utf8')).not.toContain('/Jingpedia/')
+    expect(fs.existsSync(out + '/pagefind/pagefind.js')).toBe(true)
   })
   it('所有层级共用一套搜索字段，保留路径和别名', () => {
     const { root, md } = temp()
@@ -116,19 +136,18 @@ describe('目录与正文', () => {
       )
     }
   })
-  it('不泄露稿件、附件或绝对路径，能清理上次输出', async () => {
+  it('不泄露未引用附件或绝对路径，能清理上次输出', async () => {
     const { root, md, write } = temp()
     const out = root + '-out'
     dirs.push(out)
     md('Human/Note', '初稿')
     write('Human/Note/private.jpg', 'secret')
-    md('Human/Draft', '保密', 'draft: true')
-    expect(scan(root, false, true).entries).toHaveLength(2)
+    expect(scan(root, false, true).entries).toHaveLength(1)
     const c = { root, out, demo: false, dev: false }
     const previous = await generate(c)
     expect(fs.existsSync(out + '/media')).toBe(false)
     const text = fs.readFileSync(out + '/entries.json', 'utf8')
-    expect(text).not.toMatch(/Draft|保密|private|Whale|[a-z]:\\/i)
+    expect(text).not.toMatch(/private|Whale|[a-z]:\\/i)
     fs.unlinkSync(root + '/Human/Note/index.md')
     await generate(c)
     expect(fs.existsSync(out + '/pagefind')).toBe(false)
@@ -145,12 +164,12 @@ describe('构建阻断', () => {
     ['', 'tags: [海洋]', '可用字段'],
     ['', 'category: 自然', '可用字段'],
     ['', 'aliases: abc', 'aliases'],
-    ['[x](../B/)', '', '草稿'],
+    ['', 'draft: true', '可用字段'],
+    ['', 'draft: false', '可用字段'],
     ['$\\badcommand$', '', 'KaTeX'],
   ])('%s %s', (text, meta, error) => {
     const { root, md } = temp()
     md('Human/A', text, meta)
-    md('Human/B', '', 'draft: true')
     expect(scan(root).errors.join()).toContain(error)
   })
   it('重复入口和规范化冲突', () => {
@@ -315,7 +334,7 @@ describe('永久 ID 和手动同步', () => {
     md('初稿', '', 'id: fixed')
     scan(root)
     const previous = fs.readFileSync(root + '/.entries.json', 'utf8')
-    md('副本', '', 'id: Fixed\ndraft: true')
+    md('副本', '', 'id: Fixed')
     md('新建')
     const b = scan(root)
     expect(b.errors.join()).toMatch(/重复 ID.*冲突/)
@@ -328,18 +347,14 @@ describe('永久 ID 和手动同步', () => {
     expect(scan(root).errors.join()).toContain('ID')
     expect(fs.existsSync(root + '/.entries.json')).toBe(false)
   })
-  it('草稿目录和子树在本地可查，公开站点不显示；链接到草稿或缺失的目标时报告具体行', () => {
+  it('开发与正式构建使用同一目录，缺失目标仍报告原始行号', () => {
     const { root, md } = temp()
-    md('草稿', '', 'id: hidden\ndraft: true')
-    md('草稿/子项', '秘密', 'id: child')
+    md('目录/子项', '正文', 'id: child')
     md('公开', '[[child|看看]]\n\n[[missing]]')
     const b = scan(root)
-    expect(b.all.map((v) => v.title)).toEqual(['公开'])
-    expect(b.errors.join()).toContain('公开/index.md:6:1 目标是未公开草稿 child')
+    expect(b.all).toHaveLength(3)
     expect(b.errors.join()).toContain('公开/index.md:8:1 找不到条目 missing')
-    expect(scan(root, false, true).all).toHaveLength(3)
-    expect(JSON.parse(fs.readFileSync(root + '/.entries.json', 'utf8'))).toContainEqual(
-      expect.objectContaining({ id: 'child', draft: true }),
-    )
+    expect(scan(root, false, true).all.map((e) => e.id)).toEqual(b.all.map((e) => e.id))
+    expect(fs.readFileSync(root + '/.entries.json', 'utf8')).not.toContain('"draft"')
   })
 })

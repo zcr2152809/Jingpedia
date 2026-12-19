@@ -8,6 +8,7 @@
 
 ~~~powershell
 pnpm install --frozen-lockfile
+pnpm run hooks:install
 npm.cmd run dev
 ~~~
 
@@ -66,7 +67,7 @@ title: 睡眠
 | --- | --- |
 | `npm.cmd run sync` | 分配缺少的永久 ID，重建本机索引 |
 | `npm.cmd run check` | 检查 TypeScript、条目、引用和附件 |
-| `npm.cmd run build` | 同步并生成 `dist/`，排除未发布的子树 |
+| `npm.cmd run build` | 同步并生成 `dist/` |
 | `npm.cmd run preview` | 构建并[在本机预览](http://127.0.0.1:4121/) |
 | `npm.cmd test` | 运行自带测试数据的单元测试 |
 | `npm.cmd run test:e2e` | 用 Playwright 和本机 Chrome 验证临时库的编辑、导航和移动 |
@@ -77,11 +78,18 @@ title: 睡眠
 
 ## 版本管理
 
-- 主仓库保存 `content/` 中可公开的原文、`_meta.json`、条目实际使用的附件和数据，以及网站、CLI、公共测试、文档和依赖配置。将永久 ID 与正文一起提交，保留目录下的元数据文件。`draft: true` 只控制网站可见性，提交到公开仓库的源文件仍可被读取。
-- 主项目可独立运行。`drafts/`、`examples/` 和 `skills/` 下的个人工具均由本地单独维护，克隆主仓库不会下载它们。草稿与未公开资料放在 `drafts/`，可编辑的模型和制作脚本放在 `drafts/主题/实验/`。缺少 `drafts/` 不影响正式命令。CLI 的 `--drafts` 指所选库中的 `draft: true` 条目。
+- 主仓库保存 `content/` 中可公开的原文、`_meta.json`、条目实际使用的附件和数据，以及网站、CLI、公共测试、文档和依赖配置。将永久 ID 与正文一起提交，保留目录下的元数据文件。`content/` 内所有条目都参与构建，公开仓库中可直接阅读原文。
+- 主项目可独立运行。`drafts/`、`examples/` 和 `skills/` 下的个人工具均由本地单独维护，克隆主仓库不会下载它们。草稿与未公开资料放在 `drafts/`，可编辑的模型和制作脚本放在 `drafts/主题/实验/`。缺少 `drafts/` 不影响正式命令。CLI 只读取选定的内容库。
 - `examples/` 保存演示条目和测试。带 `:demo`、`--demo` 的命令以及 `demo:assets` 需要本地演示库，缺少时会报错。
 - `entries.json`、`dist/`、`dist-demo/`、`.jing/`、测试输出、日志和安装的依赖可以重新生成。构建会清理对应的输出目录。避免把手工工程放入这些目录。
-- 暂存指定改动后，用 `git diff --cached --stat` 与 `npm.cmd run check:public` 核对文件。该检查要求 `content/` 和 `.gitignore` 没有未暂存变动，会检查被忽略的已跟踪文件、子仓库指针、未发布条目、缺少或未引用的附件。仍需自行审核原文、隐私、来源授权和提交历史。
+- 暂存指定改动后，用 `git diff --cached --stat` 与 `npm.cmd run check:public` 核对文件。该检查要求 `content/` 和 `.gitignore` 没有未暂存变动，会检查被忽略的已跟踪文件、子仓库指针、缺少或未引用的附件。仍需自行审核原文、隐私、来源授权和提交历史。
+
+## 发布到 GitHub Pages
+
+从 [部署与检查](docs/publishing.md) 了解首次设置、容量限制和检查失败的处理。只在已核对的可信副本运行 `pnpm run hooks:install`，每次克隆安装一次。主仓库提交时自动检查文件范围，推送前校验提交历史并隔离构建，推送到 `main` 后由 GitHub Actions 验证并发布 `dist/`。
+
+- 用 `pnpm run preview:pages` 在本机预览 `/Jingpedia/` 下的工作区内容。命令行会显示实际地址。
+- 用 `pnpm run size` 查看最近一次正式构建的容量。用 `pnpm run check:release` 复核本地 HEAD 及其历史，这两个命令都不会推送。
 
 ## 构建与刷新
 
@@ -90,7 +98,7 @@ title: 睡眠
 
 ## 常见问题
 
-- **搜索不到刚修改的文章**　确认正在使用 `dev` 和正确的正式或演示库。`preview` 启动时生成快照，后续编辑请使用 `dev`。草稿仅在开发模式可见。
+- **搜索不到刚修改的文章**　确认正在使用 `dev` 和正确的正式或演示库。`preview` 启动时生成快照，后续编辑请使用 `dev`。
 - **链接或模型加载失败**　先运行 `npm.cmd run sync` 和 `npm.cmd run check`，核对 ID、章节、资源相对路径、部件节点、贴图和缓冲区。若浏览器无法启用 WebGL 2，仍可使用海报和部件列表。
 - **依赖安装失败**　先用 `node --version`、`pnpm --version` 检查版本。若本机缓存仍完整，可用 `pnpm install --offline --frozen-lockfile`。
 - **端口不同或打不开**　查看当前终端的实际地址并保持终端运行。直接双击 HTML 无法加载根路径资源。请勿把开发服务器暴露到公网。

@@ -22,7 +22,7 @@ const summary = ({
   updated,
   entry,
 })
-const logo = `<a class="brand" href="/">${icon('book', 25)}Jingpedia</a>`
+const logo = (base: string) => `<a class="brand" href="${base}/">${icon('book', 25)}Jingpedia</a>`
 function tree(list: Entry[], current?: Entry): string {
   const branches = list.map((e) => {
     const link = `<a href="${e.url}"${current === e ? ' aria-current="page"' : ''}>${h(e.title)}</a>`
@@ -35,7 +35,6 @@ function tree(list: Entry[], current?: Entry): string {
 
 function metadata(e: Entry) {
   const details = [
-    e.draft ? '<span>草稿</span>' : '',
     e.updated ? `<time datetime="${e.updated}">更新于 ${e.updated}</time>` : '',
     e.aliases.length ? `<span>又称 ${h(e.aliases.join('、'))}</span>` : '',
   ].filter(Boolean)
@@ -48,12 +47,12 @@ function rows(list: Entry[]) {
       const sub = e.children.length
         ? `<details><summary>${e.children.length} 个子项</summary>${tree(e.children)}</details>`
         : ''
-      return listing(e, h(e.title) + (e.draft ? ' · 草稿' : ''), h(e.description), '', sub)
+      return listing(e, h(e.title), h(e.description), '', sub)
     })
     .join('')
 }
-function searchbox(resultsPage: boolean) {
-  return `<form role="search" action="/search/" class="search">
+function searchbox(resultsPage: boolean, base: string) {
+  return `<form role="search" action="${base}/search/" class="search">
 <button type="submit" aria-label="搜索">${icon('search', 18)}</button>
 <input name="q" type="search" aria-label="搜索百科" aria-keyshortcuts="/" placeholder="搜索条目、别名或正文" autocomplete="off" enterkeyhint="search">
 <kbd aria-hidden="true">/</kbd>
@@ -62,24 +61,28 @@ ${resultsPage ? '' : '<div class="suggestions" hidden><div role="status"></div><
 }
 export function pages(b: Book, devVersion?: number) {
   const out = new Map<string, string>(),
-    roots = b.roots
+    roots = b.roots,
+    base = b.basePath
   const simple = b.all.map(summary)
   out.set('entries.json', JSON.stringify(simple))
   if (b.dev)
-    out.set('search.json', JSON.stringify(b.all.map((e) => ({ ...summary(e), sections: e.sections }))))
+    out.set(
+      'search.json',
+      JSON.stringify(b.all.map((e) => ({ ...summary(e), sections: e.sections }))),
+    )
   const shell = (key: string, title: string, body: string, item?: Entry, toc = '') => {
     const treeHtml = tree(roots, item)
     out.set(
       key === '404' ? '404.html' : (key ? key + '/' : '') + 'index.html',
       `<!doctype html>
-<html lang="zh-CN" data-theme="light" data-dev="${b.dev}"${b.dev && devVersion ? ` data-version="${devVersion}"` : ''}>
+<html lang="zh-CN" data-theme="light" data-base="${base}" data-dev="${b.dev}"${b.dev && devVersion ? ` data-version="${devVersion}"` : ''}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${h(title)} · Jingpedia</title><link rel="icon" href="data:,">
 <script>try{if(localStorage.getItem('jing-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
-<link rel="stylesheet" href="/ui/style.css">${body.includes('class="katex') ? '<link rel="stylesheet" href="/ui/katex.css">' : ''}<script type="module" src="/ui/app.js"></script></head>
+<link rel="stylesheet" href="${base}/ui/style.css">${body.includes('class="katex') ? `<link rel="stylesheet" href="${base}/ui/katex.css">` : ''}<script type="module" src="${base}/ui/app.js"></script></head>
 <body><a href="#main" class="skip">跳至正文</a>
 <header><div class="bar">
-<div class="identity"><button class="menu" aria-label="展开导航" aria-controls="drawer">${icon('menu', 20)}</button>${logo}${b.demo ? '<span class="badge">演示百科</span>' : ''}</div>
-${searchbox(key === 'search')}
+<div class="identity"><button class="menu" aria-label="展开导航" aria-controls="drawer">${icon('menu', 20)}</button>${logo(base)}${b.demo ? '<span class="badge">演示百科</span>' : ''}</div>
+${searchbox(key === 'search', base)}
 <div class="appearance">${icon('sun', 17)}${icon('moon', 17)}<select aria-label="主题" id="theme"><option value="light">浅色</option><option value="dark">深色</option></select></div></div></header>
 <dialog id="drawer" aria-label="百科目录"><div><span>百科目录</span><button data-close>关闭</button></div>${treeHtml}</dialog>
 <noscript>搜索与互动功能需启用 JavaScript，可沿目录和正文链接阅读。</noscript>
@@ -91,7 +94,9 @@ ${key ? `<footer><span>${b.demo ? '演示素材均为自制示意' : 'Jingpedia'
   }
   const hint = simple.length
     ? '<span class="desktop-hint">从左侧目录选择条目</span><button class="mobile-hint" aria-controls="drawer">打开目录</button>，或在顶部搜索。'
-    : '在 <code>content/鲸鱼/index.md</code> 写下第一篇条目。'
+    : b.dev
+      ? '在 <code>content/鲸鱼/index.md</code> 写下第一篇条目。'
+      : '第一篇条目正在准备中。'
   shell(
     '',
     '首页',
@@ -122,9 +127,9 @@ ${key ? `<footer><span>${b.demo ? '演示素材均为自制示意' : 'Jingpedia'
       ? `<aside class="toc" aria-label="本页目录"><small>本页目录</small>${heads.map((v) => `<div class="depth${v.depth}"><a href="#${encodeURIComponent(v.id)}">${h(v.text)}</a><button title="复制章节链接" aria-label="复制章节链接" data-copy="${h(v.id)}">${icon('copy', 15)}</button></div>`).join('')}</aside>`
       : ''
     shell(
-      e.url.slice(1, -1),
+      e.url.slice(base.length + 1, -1),
       e.title,
-      `<nav class="crumb" aria-label="所在位置"><a href="/">首页</a>${chain.map((x) => `<span aria-hidden="true">/</span><a href="${x.url}">${h(x.title)}</a>`).join('')}</nav>
+      `<nav class="crumb" aria-label="所在位置"><a href="${base}/">首页</a>${chain.map((x) => `<span aria-hidden="true">/</span><a href="${x.url}">${h(x.title)}</a>`).join('')}</nav>
 <article data-pagefind-body>
 <div class="title-line"><h1 data-pagefind-meta="title">${h(e.title)}</h1>${e.english ? `<span lang="en" class="english">${h(e.english)}</span>` : ''}</div>
 ${metadata(e)}
@@ -146,7 +151,7 @@ ${recommendations ? `<p class="recommended">推荐阅读　${recommendations}</p
   shell(
     '404',
     '未找到页面',
-    '<h1>找不到这一页</h1><p id="missing"></p><nav class="recovery"><a href="/">回首页</a><a href="/search/">搜索条目</a></nav>',
+    `<h1>找不到这一页</h1><p id="missing"></p><nav class="recovery"><a href="${base}/">回首页</a><a href="${base}/search/">搜索条目</a></nav>`,
   )
   return out
 }

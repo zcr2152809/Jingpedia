@@ -1,5 +1,6 @@
 * text=auto
 *.cmd text eol=crlf
+.githooks/* text eol=lf
 *.glb binary
 *.bin binary
 *.webp binary

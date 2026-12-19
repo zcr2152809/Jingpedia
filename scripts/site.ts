@@ -1,4 +1,4 @@
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -10,17 +10,34 @@ import * as pagefind from 'pagefind'
 import { scan } from '../src/lib/content.ts'
 import { pages } from '../src/lib/pages.ts'
 import { h } from '../src/lib/base.ts'
+import { report } from './size.ts'
 
-export const config = (demo = false, dev = false) => ({
+export function siteBase(value = '') {
+  if (!value || value === '/') return ''
+  if (!/^\/[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\/?$/.test(value))
+    throw Error('无效的站点路径，请使用 / 或 /Jingpedia/ 等目录')
+  return value.replace(/\/$/, '')
+}
+export const config = (demo = false, dev = false, basePath = '') => ({
+  basePath: siteBase(basePath),
   demo,
   dev,
   root: demo ? 'examples/content' : 'content',
   indexFile: demo ? 'examples/entries.json' : 'entries.json',
   out: (dev ? '.jing/' : '') + (demo ? 'dist-demo' : 'dist'),
 })
-type Settings = Omit<ReturnType<typeof config>, 'indexFile'> & { indexFile?: string }
+type Settings = Omit<ReturnType<typeof config>, 'indexFile' | 'basePath'> & {
+  indexFile?: string
+  basePath?: string
+}
 export function sync(c: Settings) {
-  return scan(c.root, c.demo, c.dev, c.indexFile ?? path.join(c.root, '.entries.json'))
+  return scan(
+    c.root,
+    c.demo,
+    c.dev,
+    c.indexFile ?? path.join(c.root, '.entries.json'),
+    siteBase(c.basePath),
+  )
 }
 function save(dest: string, content: string | Buffer) {
   fs.mkdirSync(path.dirname(dest), { recursive: true })
@@ -30,6 +47,7 @@ export async function generate(c: Settings, devVersion?: number) {
   const start = performance.now(),
     { out, dev } = c
   const book = sync(c)
+  const base = book.basePath
   if (book.errors.length && !dev) throw Error(book.errors.join('\n'))
   const rendered = pages(book, devVersion)
   if (fs.existsSync(out)) {
@@ -56,8 +74,9 @@ export async function generate(c: Settings, devVersion?: number) {
     ['style', 'media'].map((key) => fs.readFileSync('src/' + key + '.css', 'utf8')).join('\n'),
   )
   if (book.entries.some((x) => x.body.includes('class="katex'))) {
-    fs.copyFileSync('node_modules/katex/dist/katex.min.css', out + '/ui/katex.css')
-    fs.cpSync('node_modules/katex/dist/fonts', out + '/ui/fonts', { recursive: true })
+    const css = fileURLToPath(import.meta.resolve('katex/dist/katex.min.css'))
+    fs.copyFileSync(css, out + '/ui/katex.css')
+    fs.cpSync(path.join(path.dirname(css), 'fonts'), out + '/ui/fonts', { recursive: true })
   }
   for (const [dest, src] of book.files) {
     fs.mkdirSync(path.dirname(out + '/' + dest), { recursive: true })
@@ -74,14 +93,12 @@ export async function generate(c: Settings, devVersion?: number) {
       const index = result.index!
       for (let i = 0; i < book.all.length; i += 16) {
         const results = await Promise.all(
-          book.all
-            .slice(i, i + 16)
-            .map((e) =>
-              index.addHTMLFile({
-                url: e.url,
-                content: rendered.get(e.url.slice(1) + 'index.html')!,
-              }),
-            ),
+          book.all.slice(i, i + 16).map((e) =>
+            index.addHTMLFile({
+              url: e.url.slice(base.length),
+              content: rendered.get(e.url.slice(base.length + 1) + 'index.html')!,
+            }),
+          ),
         )
         results.forEach(assertOk)
       }
@@ -94,10 +111,11 @@ export async function generate(c: Settings, devVersion?: number) {
   const checked = new Set<string>()
   for (const [file, html] of rendered)
     if (file.endsWith('.html')) {
-      for (const match of html.matchAll(/ (?:href|src|poster)="(\/[^"?<\s#]*)/g)) {
+      for (const match of html.matchAll(/ (?:href|src|data-src|poster|action)="(\/[^"?<\s#]*)/g)) {
         if (checked.has(match[1])) continue
         checked.add(match[1])
-        const key = decodeURIComponent(match[1])
+        if (!match[1].startsWith(base + '/')) throw Error(file + ' 缺少站点前缀 ' + match[1])
+        const key = decodeURIComponent(match[1].slice(base.length))
         if (!fs.existsSync(out + key + (key.endsWith('/') ? 'index.html' : '')))
           throw Error(file + ' 无效链接 ' + key)
       }
@@ -107,6 +125,7 @@ export async function generate(c: Settings, devVersion?: number) {
 }
 export async function serve(c: Settings, port = 0) {
   const { out, dev } = c
+  const base = siteBase(c.basePath)
   if (!dev && !fs.existsSync(out + '/index.html'))
     throw Error('请先运行 pnpm build' + (c.demo ? ':demo' : ''))
   let failure = '',
@@ -156,7 +175,15 @@ export async function serve(c: Settings, port = 0) {
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url!, 'http://localhost')
-      const key = decodeURIComponent(url.pathname)
+      if (base && url.pathname === base) {
+        res.writeHead(301, { Location: base + '/' + url.search }).end()
+        return
+      }
+      if (!url.pathname.startsWith(base + '/')) {
+        res.writeHead(404).end()
+        return
+      }
+      const key = decodeURIComponent(url.pathname.slice(base.length))
       if (dev && key === '/__version') {
         res.setHeader('Cache-Control', 'no-store')
         res.end(String(change))
@@ -225,7 +252,7 @@ export async function serve(c: Settings, port = 0) {
     }
   }
   const address = server.address() as { port: number }
-  const url = 'http://127.0.0.1:' + address.port
+  const url = 'http://127.0.0.1:' + address.port + base
   console.log((c.demo ? '演示百科' : '正式百科') + ' ' + url + '/')
   return {
     url,
@@ -239,20 +266,26 @@ export async function serve(c: Settings, port = 0) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [action, mode] = process.argv.slice(2),
-    c = config(mode === 'demo', action === 'dev')
+    c = config(
+      mode === 'demo',
+      action === 'dev',
+      process.env.JING_BASE_PATH ?? (mode === 'pages' ? '/Jingpedia' : ''),
+    )
   if (c.demo && !fs.existsSync(c.root)) {
     throw Error('未找到本地演示库 examples/content/。正式库请使用不带 :demo 的命令。')
   }
   if (action === 'sync') {
     const book = sync({ ...c, dev: true })
     if (book.errors.length) throw Error(book.errors.join('\n'))
-    console.log(c.indexFile + ' 已同步，共 ' + book.all.length + ' 个条目（含草稿和目录）')
+    console.log(c.indexFile + ' 已同步，共 ' + book.all.length + ' 个条目（含目录）')
   } else if (action === 'check') {
     const book = scan(c.root, c.demo)
     if (book.errors.length) throw Error(book.errors.join('\n'))
     console.log(book.entries.length + ' 篇，检查通过')
-  } else if (action === 'build') await generate(c)
-  else {
+  } else if (action === 'build') {
+    await generate(c)
+    if (!c.demo) report(c.out)
+  } else {
     if (action === 'preview') await generate(c)
     await serve(c, Number(process.env.PORT) || (action === 'dev' ? 4321 : 4121) + Number(c.demo))
   }

@@ -64,25 +64,10 @@ describe('只读查阅', () => {
     expect(queryBook(root, search('第一次'))).toMatchObject({ total: 0 })
   })
 
-  it('查目录、正文、附件时隔离未发布子树，显式请求才显示', () => {
-    const { root, put, note } = fixture()
-    note('P/Hidden', 'title: 隐藏\ndraft: true\nid: hidden')
-    note('P/Hidden/C', 'title: Child\nid: child', '保密字样')
-    put('P/Hidden/file.json', '[{"x":1,"y":2}]')
-    put(
-      'visible/index.mdx',
-      '---\ntitle: 可见\nid: public\n---\n<Chart src="../P/Hidden/file.json" x="x" y="y" type="bar" />',
-    )
-    expect(queryBook(root, { command: 'tree' })).toMatchObject({ results: [{ title: '可见' }] })
-    expect(queryBook(root, search('保密'))).toMatchObject({ total: 0 })
-    expect(() => queryBook(root, { command: 'read', key: 'child' })).toThrow('没有找到')
-    expect(queryBook(root, { command: 'assets', key: 'public' })).toMatchObject({
-      assets: [],
-      warnings: [expect.stringContaining('草稿')],
-    })
-    expect(queryBook(root, search('保密'), true)).toMatchObject({
-      results: [{ entry: { draft: true, id: 'child' } }],
-    })
+  it('旧条目的未知字段不能静默进入公开查询', () => {
+    const { root, note } = fixture()
+    note('P', 'title: 旧稿\ndraft: true')
+    expect(() => queryBook(root, { command: 'tree' })).toThrow('draft')
   })
 
   it('同名条目和章节都列出候选，永久 ID 和锚点精确选择', () => {
@@ -147,7 +132,8 @@ describe('只读查阅', () => {
       )
       return { status: r.status, body: JSON.parse(r.stdout) }
     }
-    expect(run('tree')).toMatchObject({ status: 0, body: { root: 'content', drafts: false } })
+    expect(run('tree')).toMatchObject({ status: 0, body: { root: 'content' } })
+    expect(run('tree', '--drafts').status).toBe(1)
     expect(run('search', '词', '--limit', '0')).toMatchObject({
       status: 1,
       body: { error: expect.stringContaining('limit') },
