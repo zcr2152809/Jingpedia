@@ -1,0 +1,237 @@
+.pin {
+  position: absolute;
+  transform: translate(-50%, -150%);
+  white-space: nowrap;
+  box-shadow: 0 2px 10px #0002;
+}
+figure {
+  margin: 22px 0 26px;
+}
+figcaption {
+  padding: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  letter-spacing: 0.015em;
+}
+figcaption:empty {
+  display: none;
+}
+figure > strong {
+  font-size: 16px;
+  font-weight: 550;
+}
+figure summary,
+figure ol,
+.timeline {
+  font-size: 15px;
+  line-height: 1.7;
+}
+figure a[download] {
+  font-size: 14px;
+}
+figure ol {
+  padding-inline-start: 1.4em;
+}
+figure ol li + li {
+  margin-top: 0.45em;
+}
+figure details {
+  margin-top: 8px;
+}
+figure summary {
+  color: var(--secondary);
+}
+.prose img,
+video,
+audio,
+.wave canvas,
+.chart svg,
+.wave svg {
+  display: block;
+  width: 100%;
+  border-radius: 5px;
+}
+audio {
+  margin: 10px 0 4px;
+}
+.prose img {
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+}
+.zoom {
+  display: block;
+  cursor: zoom-in;
+}
+.box {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px 18px;
+}
+.lightbox > div:last-child {
+  overflow: auto;
+  max-height: 76vh;
+  max-width: 86vw;
+}
+.lightbox img {
+  width: 80vw;
+  max-height: 75vh;
+  object-fit: contain;
+}
+.gallery .tools button {
+  padding: 3px;
+}
+.gallery .tools img {
+  width: 85px;
+  border-radius: 4px;
+}
+.gallery output {
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.map,
+.stage {
+  position: relative;
+}
+.map button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--accent);
+  font-weight: bold;
+}
+.map button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--paper);
+}
+.timeline {
+  border-left: 2px solid var(--line);
+  padding-left: 30px;
+}
+.timeline li {
+  padding: 8px 0;
+}
+.chart output {
+  display: block;
+  font-size: 14px;
+  margin: 2px 0 8px;
+  color: var(--mute);
+}
+.chart g {
+  fill: var(--accent);
+}
+.chart g:hover,
+.chart g:focus {
+  fill: color-mix(in srgb, var(--accent) 65%, var(--ink));
+  outline: none;
+}
+.chart text {
+  font: 16px var(--sans);
+  fill: var(--ink);
+}
+.wave canvas {
+  color: var(--accent);
+}
+.wave input {
+  width: 100px;
+}
+.stage {
+  width: 100%;
+  aspect-ratio: 2/1;
+  min-height: 245px;
+  background: var(--wash);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.stage .poster,
+.stage canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  max-height: none;
+}
+.stage canvas {
+  touch-action: pan-y;
+}
+@media screen {
+  :root[data-theme='dark'] .stage .poster {
+    opacity: 0.82;
+  }
+}
+.stage .load {
+  position: absolute;
+  bottom: 7%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.viewer:fullscreen {
+  overflow: auto;
+  margin: 0;
+  background: var(--paper);
+  border: 0;
+}
+.viewer:fullscreen .stage {
+  height: 65vh;
+  aspect-ratio: auto;
+}
+.viewer .tools {
+  margin: 10px 0;
+}
+.viewer .status,
+.parts {
+  font-size: 15px;
+}
+.parts > div {
+  padding: 6px 0;
+}
+.controls .partInfo {
+  font-size: 16px;
+  background: var(--wash);
+  padding: 10px;
+}
+@media (max-width: 550px) {
+  figure {
+    margin: 18px 0 22px;
+  }
+  .box {
+    padding: 12px;
+  }
+  .chart text {
+    font-size: 24px;
+  }
+  .wave .tools label {
+    width: 100%;
+  }
+  .wave .tools input {
+    flex: 1;
+  }
+  .wave output {
+    min-width: 4em;
+    text-align: right;
+  }
+  .gallery .tools img {
+    width: 72px;
+  }
+  .stage {
+    min-height: 220px;
+  }
+  .viewer button {
+    padding: 6px 9px;
+  }
+}
+@media print {
+  .stage canvas,
+  .wave canvas {
+    display: none;
+  }
+  .stage .poster,
+  .wave svg,
+  .slides > div[hidden],
+  .diagram li[hidden] {
+    display: block !important;
+  }
+}

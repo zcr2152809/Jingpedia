@@ -1,0 +1,259 @@
+import { pathToFileURL } from 'node:url'
+import path from 'node:path'
+import fs from 'node:fs'
+import http from 'node:http'
+import { once } from 'node:events'
+import mime from 'mime'
+import { watch } from 'chokidar'
+import { build as bundle } from 'esbuild'
+import * as pagefind from 'pagefind'
+import { scan } from '../src/lib/content.ts'
+import { pages } from '../src/lib/pages.ts'
+import { h } from '../src/lib/base.ts'
+
+export const config = (demo = false, dev = false) => ({
+  demo,
+  dev,
+  root: demo ? 'examples/content' : 'content',
+  indexFile: demo ? 'examples/entries.json' : 'entries.json',
+  out: (dev ? '.jing/' : '') + (demo ? 'dist-demo' : 'dist'),
+})
+type Settings = Omit<ReturnType<typeof config>, 'indexFile'> & { indexFile?: string }
+export function sync(c: Settings) {
+  return scan(c.root, c.demo, c.dev, c.indexFile ?? path.join(c.root, '.entries.json'))
+}
+function save(dest: string, content: string | Buffer) {
+  fs.mkdirSync(path.dirname(dest), { recursive: true })
+  fs.writeFileSync(dest, content)
+}
+export async function generate(c: Settings, devVersion?: number) {
+  const start = performance.now(),
+    { out, dev } = c
+  const book = sync(c)
+  if (book.errors.length && !dev) throw Error(book.errors.join('\n'))
+  const rendered = pages(book, devVersion)
+  if (fs.existsSync(out)) {
+    if (
+      fs.lstatSync(out).isSymbolicLink() ||
+      (!fs.existsSync(path.join(out, '.jingpedia')) && fs.readdirSync(out).length)
+    )
+      throw Error('请先移走非本项目输出目录 ' + out)
+    fs.rmSync(out, { recursive: true, force: true })
+  }
+  save(out + '/.jingpedia', 'generated')
+  await bundle({
+    entryPoints: ['src/client/app.ts'],
+    format: 'esm',
+    target: 'es2022',
+    splitting: true,
+    bundle: true,
+    minify: !dev,
+    outdir: out + '/ui',
+    chunkNames: '[name]-[hash]',
+  })
+  save(
+    out + '/ui/style.css',
+    ['style', 'media'].map((key) => fs.readFileSync('src/' + key + '.css', 'utf8')).join('\n'),
+  )
+  if (book.entries.some((x) => x.body.includes('class="katex'))) {
+    fs.copyFileSync('node_modules/katex/dist/katex.min.css', out + '/ui/katex.css')
+    fs.cpSync('node_modules/katex/dist/fonts', out + '/ui/fonts', { recursive: true })
+  }
+  for (const [dest, src] of book.files) {
+    fs.mkdirSync(path.dirname(out + '/' + dest), { recursive: true })
+    fs.copyFileSync(src, out + '/' + dest)
+  }
+  for (const [file, content] of rendered) save(out + '/' + file, content)
+  if (!dev && book.all.length) {
+    const assertOk = (r: { errors: string[] }) => {
+      if (r.errors.length) throw Error(r.errors.join('\n'))
+    }
+    try {
+      const result = await pagefind.createIndex({ forceLanguage: 'zh' })
+      assertOk(result)
+      const index = result.index!
+      for (let i = 0; i < book.all.length; i += 16) {
+        const results = await Promise.all(
+          book.all
+            .slice(i, i + 16)
+            .map((e) =>
+              index.addHTMLFile({
+                url: e.url,
+                content: rendered.get(e.url.slice(1) + 'index.html')!,
+              }),
+            ),
+        )
+        results.forEach(assertOk)
+      }
+      assertOk(await index.writeFiles({ outputPath: out + '/pagefind' }))
+      if (!fs.existsSync(out + '/pagefind/pagefind.js')) throw Error('缺少搜索索引')
+    } finally {
+      await pagefind.close()
+    }
+  }
+  const checked = new Set<string>()
+  for (const [file, html] of rendered)
+    if (file.endsWith('.html')) {
+      for (const match of html.matchAll(/ (?:href|src|poster)="(\/[^"?<\s#]*)/g)) {
+        if (checked.has(match[1])) continue
+        checked.add(match[1])
+        const key = decodeURIComponent(match[1])
+        if (!fs.existsSync(out + key + (key.endsWith('/') ? 'index.html' : '')))
+          throw Error(file + ' 无效链接 ' + key)
+      }
+    }
+  console.log(`${out} · ${book.entries.length} 篇 · ${Math.round(performance.now() - start)} ms`)
+  return book
+}
+export async function serve(c: Settings, port = 0) {
+  const { out, dev } = c
+  if (!dev && !fs.existsSync(out + '/index.html'))
+    throw Error('请先运行 pnpm build' + (c.demo ? ':demo' : ''))
+  let failure = '',
+    change = Date.now(),
+    running = false,
+    pending = false
+  async function update() {
+    if (running) {
+      pending = true
+      return
+    }
+    running = true
+    try {
+      // The first poll may arrive after the next save. Identify the HTML that was served.
+      await generate(c, change + 1)
+      failure = ''
+    } catch (e) {
+      failure = h((e as Error).message)
+      console.error(e)
+    }
+    change++
+    running = false
+    if (pending) {
+      pending = false
+      await update()
+    }
+  }
+  const watcher = dev
+    ? watch([c.root, 'src/client', 'src/style.css', 'src/media.css'], {
+        ignoreInitial: true,
+        ignored: (file) =>
+          path.basename(file).startsWith('.jing-') || path.basename(file) === '.entries.json',
+        followSymlinks: false,
+        awaitWriteFinish: { stabilityThreshold: 100, pollInterval: 40 },
+      })
+    : null
+  let timer: NodeJS.Timeout
+  watcher?.on('all', () => {
+    clearTimeout(timer)
+    timer = setTimeout(update, 120)
+  })
+  if (watcher) {
+    // Do not publish the URL until immediate saves are observable.
+    await once(watcher, 'ready')
+    await update()
+  }
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url!, 'http://localhost')
+      const key = decodeURIComponent(url.pathname)
+      if (dev && key === '/__version') {
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(String(change))
+        return
+      }
+      while (running) await new Promise((r) => setTimeout(r, 20))
+      if (/[:\\\0]/.test(key) || key.split('/').some((p) => p.startsWith('.'))) {
+        res.writeHead(400).end()
+        return
+      }
+      if (failure) {
+        res
+          .writeHead(500, { 'Content-Type': 'text/html;charset=utf-8' })
+          .end('<pre>' + failure + '</pre><script>setTimeout(()=>location.reload(),1500)</script>')
+        return
+      }
+      let file = out + key,
+        status = 200
+      if (fs.statSync(file, { throwIfNoEntry: false })?.isDirectory()) {
+        if (!key.endsWith('/')) {
+          res.writeHead(301, { Location: url.pathname + '/' + url.search }).end()
+          return
+        }
+        file += 'index.html'
+      }
+      if (!fs.existsSync(file)) {
+        file = out + '/404.html'
+        status = 404
+      }
+      const size = fs.statSync(file).size
+      const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
+      const start = Number(range?.[1] || 0),
+        end = Math.min(Number(range?.[2] || size - 1), size - 1)
+      if (range) {
+        if (start > end) {
+          res.writeHead(416).end()
+          return
+        }
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`)
+        status = 206
+      }
+      res.writeHead(status, {
+        'Content-Type': mime.getType(file) || 'application/octet-stream',
+        'Cache-Control': 'no-store',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': end - start + 1,
+      })
+      if (req.method === 'HEAD' || size === 0) res.end()
+      else
+        fs.createReadStream(file, { start, end })
+          .on('error', () => res.destroy())
+          .pipe(res)
+    } catch {
+      if (!res.headersSent) res.writeHead(400)
+      res.end()
+    }
+  })
+  for (;;) {
+    try {
+      server.listen(port, '127.0.0.1')
+      await once(server, 'listening')
+      break
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw e
+      port++
+    }
+  }
+  const address = server.address() as { port: number }
+  const url = 'http://127.0.0.1:' + address.port
+  console.log((c.demo ? '演示百科' : '正式百科') + ' ' + url + '/')
+  return {
+    url,
+    async close() {
+      clearTimeout(timer)
+      await watcher?.close()
+      server.closeAllConnections()
+      server.close()
+    },
+  }
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [action, mode] = process.argv.slice(2),
+    c = config(mode === 'demo', action === 'dev')
+  if (c.demo && !fs.existsSync(c.root)) {
+    throw Error('未找到本地演示库 examples/content/。正式库请使用不带 :demo 的命令。')
+  }
+  if (action === 'sync') {
+    const book = sync({ ...c, dev: true })
+    if (book.errors.length) throw Error(book.errors.join('\n'))
+    console.log(c.indexFile + ' 已同步，共 ' + book.all.length + ' 个条目（含草稿和目录）')
+  } else if (action === 'check') {
+    const book = scan(c.root, c.demo)
+    if (book.errors.length) throw Error(book.errors.join('\n'))
+    console.log(book.entries.length + ' 篇，检查通过')
+  } else if (action === 'build') await generate(c)
+  else {
+    if (action === 'preview') await generate(c)
+    await serve(c, Number(process.env.PORT) || (action === 'dev' ? 4321 : 4121) + Number(c.demo))
+  }
+}

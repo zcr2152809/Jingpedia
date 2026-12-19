@@ -1,0 +1,36 @@
+# Local repositories
+/drafts/
+/examples/
+
+# Rebuildable output
+/dist/
+/dist-demo/
+/.jing/
+/test-results/
+/playwright-report/
+/entries.json
+*.tsbuildinfo
+
+# Private material, source projects and temporary files
+*.blend[0-9]*
+*.blend@
+__pycache__/
+*.pyc
+node_modules/
+*.log
+*.tmp
+.env
+.env.*
+*.pem
+*.key
+*.bundle
+Thumbs.db
+.DS_Store
+!.env.example
+*.blend
+*.psd
+*.kra
+*.xcf
+*.bak
+/docs/screenshots/
+/Jingpedia-development.md

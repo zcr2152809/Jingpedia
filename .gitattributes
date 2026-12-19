@@ -1,0 +1,10 @@
+* text=auto
+*.cmd text eol=crlf
+*.glb binary
+*.bin binary
+*.webp binary
+*.avif binary
+*.mp4 binary
+*.webm binary
+*.wav binary
+*.mp3 binary
