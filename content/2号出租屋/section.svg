@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 714 462" width="1428" height="924" role="img" aria-labelledby="title desc">
+  <title id="title">房门至正面窗的纵剖面</title>
+  <desc id="desc">木纹地面与白砖暂按齐平绘制。阳台低5厘米，窗台高95厘米，矮台高25厘米，开口高205厘米。</desc>
+  <defs>
+    <pattern id="cut" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+      <rect width="6" height="6" fill="#e5ecf2"/><path d="M0 0V6" stroke="#bfceda" stroke-width="1.5"/>
+    </pattern>
+    <marker id="tick" orient="auto" markerUnits="userSpaceOnUse" refX="4" refY="4" markerWidth="8" markerHeight="8">
+      <path d="M.5 7.5L7.5.5" stroke="#3b5773" stroke-width="1.4"/>
+    </marker>
+    <style>
+      text {font: 17px 'Microsoft YaHei',sans-serif;fill:#233e57;text-anchor:middle}
+      .sub {font-size:15px;fill:#48647d}
+      .area {font-size:21px;font-weight:bold}
+      .dim {fill:none;stroke:#6c8499;stroke-width:1;marker-start:url(#tick);marker-end:url(#tick)}
+      .ext {stroke:#9eacba;fill:none;stroke-width:1}
+      .level {font-size:17px;fill:#98441d;font-weight:600}
+    </style>
+  </defs>
+  <rect width="714" height="462" rx="10" fill="#f9fbfe"/>
+  <path d="M82 80H620V336H82Z" fill="#fff"/>
+  <path d="M82 80H442V330H82Z" fill="#fbf6ed"/>
+  <path d="M442 80H620V335H442Z" fill="#eef7f6"/>
+  <g fill="url(#cut)" stroke="#4f657b" stroke-width="1.4">
+    <path d="M72 344V68H632V80H442V125H402V80H82V344Z"/>
+    <path d="M82 330H442V335H612V240H620V335H632V350H82Z"/>
+    <path d="M402 80H442"/>
+  </g>
+  <path d="M82 330H402V337H82Z" fill="#a67554"/>
+  <path d="M402 330V337H442V330Z" fill="#fff" stroke="#697f8e"/>
+  <path d="M442 335H612V340H442Z" fill="#60928d"/>
+  <path d="M80 135H85V330H80Z" fill="#884735"/>
+  <path d="M82 135H111" class="ext"/><text x="118" y="141" style="text-anchor:start" class="sub">门框 195</text>
+  <path d="M620 80H630V232H620Z" stroke="#236b8b" stroke-width="2" fill="#daedf6"/>
+  <path d="M625 80V232M620 118H630" fill="none" stroke="#236b8b" stroke-width="2"/>
+  <path d="M612 335V247H600V240H620V232H631V335Z" stroke="#597788" fill="#e2ebef" stroke-width="1.3"/>
+  <path d="M602 335V310H612V335Z" stroke="#597788" fill="#fdfefe"/>
+  <path d="M612 265H631M612 290H631M612 310H631" stroke="#b3c4cd"/>
+  <path d="M611 240V223Q611 217 606 215V211H602V215Q596 216 596 224V240Z" fill="#b34f46"/>
+  <rect x="601" y="208" width="6" height="4" fill="#984036"/>
+  <path d="M599 228H604" stroke="#fff" stroke-width="6"/>
+  <g class="ext">
+    <path d="M82 64V24M402 64V24M442 64V24M612 64V24"/>
+    <path d="M68 80H38M68 330H38M442 125H479M442 330H479"/>
+    <path d="M599 240H537M631 240H672M632 310H672M636 335H672"/>
+    <path d="M82 354V423M612 354V423"/>
+  </g>
+  <g class="dim">
+    <path d="M82 40H402"/><path d="M402 40H442"/><path d="M442 40H612"/>
+    <path d="M47 80V330"/><path d="M470 125V330"/>
+    <path d="M548 240V335"/><path d="M664 310V335"/>
+    <path d="M82 410H612"/>
+  </g>
+  <text x="242" y="31">320</text><text x="422" y="31">40</text><text x="527" y="31">170</text>
+  <text x="24" y="211">250</text>
+  <text x="235" y="209" class="area">主房间</text>
+  <text x="539" y="153" class="area">阳台</text>
+  <text x="422" y="202">门洞</text><text x="422" y="226">高 205</text>
+  <text x="548" y="223" class="sub">窗台深 20</text>
+  <text x="525" y="288">95</text>
+  <text x="657" y="285" class="sub">矮台</text><text x="657" y="303" class="sub">宽 10</text>
+  <text x="687" y="329">25</text>
+  <text x="236" y="309" class="sub">木纹地面</text><text x="422" y="311" class="sub">白砖</text>
+  <path d="M442 332.5V372H478" fill="none" stroke="#ae582d" stroke-width="1.4"/>
+  <circle cx="442" cy="332.5" r="3.5" fill="#ae582d"/>
+  <text x="541" y="378" class="level">阳台低 5</text>
+  <text x="347" y="401">总进深 530</text>
+  <text x="656" y="439" class="sub">单位 cm</text>
+</svg>

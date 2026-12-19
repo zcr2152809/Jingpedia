@@ -24,6 +24,24 @@ const slider = z
     ({ min, max, initial }) => min < max && min <= initial && initial <= max,
     '滑杆范围或初始位置无效',
   )
+const xyz = z.tuple([z.number(), z.number(), z.number()])
+const flight = z.object({
+  frame: str,
+  radius: z.number().positive(),
+  pose: z.array(z.number()),
+  views: z
+    .array(
+      z
+        .object({
+          label: str,
+          eye: xyz,
+          target: xyz,
+        })
+        .refine(({ eye, target }) => eye.some((v, i) => v !== target[i]), '机位与目标不能重合'),
+    )
+    .min(1),
+})
+export type FlightConfig = z.infer<typeof flight>
 const gallery = z.array(z.object({ src: str, alt: str, caption: str.optional() })).min(1)
 const image = (src: string, alt: string) =>
   `<a class="zoom" href="${h(src)}"><img loading="lazy" decoding="async" src="${h(src)}" alt="${h(alt)}"></a>`
@@ -123,26 +141,34 @@ export function component(
       const { src: file, names, animations } = a.model(prop('src'))
       const config = p.parts
         ? z
-            .object({ parts: z.array(part), sliders: z.array(slider).min(1).optional() })
+            .object({
+              parts: z.array(part),
+              sliders: z.array(slider).min(1).optional(),
+              flight: flight.optional(),
+            })
             .parse(a.json(p.parts))
         : { parts: [] }
-      const { parts, sliders } = config
+      const { parts, sliders, flight: fly } = config
       const used = new Set<string>()
       function resolveNode(node: string) {
         const choices = names.filter((n) =>
           node.includes('/') ? n === node : n.split('/').at(-1) === node,
         )
         if (choices.length !== 1) throw Error('模型节点缺失或重名，请使用唯一节点路径 ' + node)
-        if (used.has(choices[0])) throw Error('部件重复绑定模型节点 ' + node)
-        used.add(choices[0])
         return choices[0]
+      }
+      function bindPart(node: string) {
+        const path = resolveNode(node)
+        if (used.has(path)) throw Error('部件重复绑定模型节点 ' + node)
+        used.add(path)
+        return path
       }
       const bound = parts.map((v) => {
         const t = v.target ? target(v.target) : null
         return {
           ...v,
-          node: resolveNode(v.node),
-          also: v.also?.map(resolveNode),
+          node: bindPart(v.node),
+          also: v.also?.map(bindPart),
           url: t?.url,
           title: t?.title,
         }
@@ -154,7 +180,17 @@ export function component(
         clips.add(clip)
       }
       const manual = sliders ? ` data-sliders="${h(JSON.stringify(sliders))}"` : ''
-      return `<figure class="viewer box" data-src="${file}" data-parts="${h(JSON.stringify(bound))}"${manual}><div class="stage"><img class="poster" src="${a.file(prop('poster'))}" alt="${h(prop('alt'))}"><button class="load primary">加载三维模型</button></div>
+      let flightAttr = ''
+      if (fly) {
+        if (
+          !sliders ||
+          fly.pose.length !== sliders.length ||
+          sliders.some(({ min, max }, i) => fly.pose[i] < min || fly.pose[i] > max)
+        )
+          throw Error('漫游姿态需要按顺序给出每条滑杆范围内的值')
+        flightAttr = ` data-flight="${h(JSON.stringify({ ...fly, frame: resolveNode(fly.frame) }))}"`
+      }
+      return `<figure class="viewer box" data-src="${file}" data-parts="${h(JSON.stringify(bound))}"${manual}${flightAttr}><div class="stage"><img class="poster" src="${a.file(prop('poster'))}" alt="${h(prop('alt'))}"><button class="load primary">加载三维模型</button></div>
       <div role="status" class="status"></div><div class="controls"></div>${sliders ? '' : caption(p.alt)}<details class="parts" ${parts.length ? '' : 'hidden'}><summary>部件列表</summary>${bound.map((v, i) => `<div><button data-part="${i}">${h(v.label)}</button> ${h(v.description)} ${v.url ? `<a href="${v.url}">${h(v.title)} ↗</a>` : ''}</div>`).join('')}</details>${sliders ? caption(p.alt) : ''}</figure>`
     }
     default:

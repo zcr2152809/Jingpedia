@@ -1,0 +1,73 @@
+{
+  "flight": {
+    "frame": "Plan",
+    "radius": 0.01,
+    "pose": [16.21, 250],
+    "views": [
+      { "label": "房门口", "eye": [-0.31, 0.25, 2.34], "target": [-0.06, -0.09, -2.1] },
+      { "label": "阳台", "eye": [-0.06, 0.24, -1.58], "target": [-0.01, -0.11, 2.55] }
+    ]
+  },
+  "sliders": [
+    {"clip": "俯视角", "min": 0, "max": 90, "initial": 43, "unit": "°"},
+    {"clip": "剖切高度", "min": 10, "max": 250, "initial": 14, "unit": "cm"}
+  ],
+  "parts": [
+    {
+      "node": "Entrance",
+      "label": "房门",
+      "description": "暗红色的门连框宽 95 厘米，高 195 厘米。站在阳台回望，门在右手边。"
+    },
+    {
+      "node": "OakFloor",
+      "label": "木纹地面",
+      "description": "主房间宽 2.1 米，进深 3.2 米。白天，阳光能一直照到房门附近。"
+    },
+    {
+      "node": "RoomShell",
+      "also": ["RightWall", "Ceilings"],
+      "label": "主房间",
+      "description": "房间净高 2.5 米。墙脚有深色踢脚线，墙顶沿四周走了一圈白色石膏线。"
+    },
+    {
+      "node": "Portal",
+      "label": "阳台门洞",
+      "description": "门洞宽 105 厘米，高 205 厘米，进深 40 厘米。白砖从木纹地板的尽头铺到阳台边。"
+    },
+    {
+      "node": "TerraceFloor",
+      "label": "阳台地面",
+      "description": "从白砖往前，浅绿色的阳台地砖比房间地面低 5 厘米。"
+    },
+    {
+      "node": "SideWindows",
+      "label": "左侧窗",
+      "description": "从房门朝阳台看，左手边这段长 1.7 米，和正面窗在左前角直角相接。"
+    },
+    {
+      "node": "FrontWindows",
+      "label": "正面窗",
+      "description": "正面直段长 2.25 米，右端接斜窗。"
+    },
+    {
+      "node": "BevelWindow",
+      "label": "右侧斜窗",
+      "description": "斜窗前后相差 70 厘米，左右相差 45 厘米，沿斜边量约为 83 厘米。"
+    },
+    {
+      "node": "Sill",
+      "label": "窗台",
+      "description": "白瓷砖窗台距阳台地面 95 厘米，台面从窗框向内伸出 20 厘米。"
+    },
+    {
+      "node": "LowStep",
+      "label": "窗下矮台",
+      "description": "沿窗下墙脚延伸的矮台高 25 厘米，向外凸出 10 厘米。"
+    },
+    {
+      "node": "Return",
+      "label": "阳台右侧转角",
+      "description": "从门洞右沿到贴白砖的凸墙有 35 厘米。沿墙向窗边走 60 厘米，墙面向左错开 10 厘米。"
+    }
+  ]
+}

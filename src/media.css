@@ -261,6 +261,74 @@ audio {
 .viewer[data-sliders] canvas:active {
   cursor: grabbing;
 }
+.viewer[data-flying] .anim,
+.viewer[data-flying] .partInfo button:not([data-act="cancel"]),
+.viewer[data-flying] figcaption {
+  display: none;
+}
+.viewer[data-flying]:not(:fullscreen) .stage {
+  aspect-ratio: 16 / 10;
+}
+.viewer[data-flying] .flight-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font: 13px/1.65 var(--sans);
+  color: var(--secondary);
+}
+.flight-nav span {
+  flex-basis: 100%;
+}
+.viewer[data-flying] .partInfo .tools {
+  display: flex;
+}
+.flight-pad {
+  display: none;
+}
+@media (any-pointer: coarse) {
+  .viewer[data-flying] .stage {
+    min-height: min(355px, 60svh);
+  }
+  .viewer[data-flying] .flight-nav span {
+    display: none;
+  }
+  .viewer[data-flying] .flight-nav {
+    justify-content: center;
+  }
+  .viewer .flight-pad {
+    position: absolute;
+    inset: auto 10px 12px;
+    display: grid;
+    gap: 4px;
+    grid-template: ". KeyW . . KeyE" 44px "KeyA KeyS KeyD . KeyQ" 44px / 44px 44px 44px 1fr 44px;
+    pointer-events: none;
+  }
+  .viewer .flight-pad button {
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    background: color-mix(in srgb, var(--panel) 82%, transparent);
+    font-size: 17px;
+    line-height: 1;
+    border-radius: 50%;
+  }
+  .viewer .flight-pad button:active {
+    background: var(--accent);
+    color: var(--paper);
+  }
+}
+@container (max-width: 635px) {
+  .viewer[data-flight] .controls:not(:empty) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .viewer[data-flight] .controls > .tools {
+    justify-content: center;
+    margin: 0;
+  }
+}
 @container (max-width: 550px) {
   .viewer[data-sliders] .controls:not(:empty) {
     grid-template-columns: minmax(0, 1fr);

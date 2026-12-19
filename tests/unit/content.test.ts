@@ -209,14 +209,25 @@ describe('构建阻断', () => {
       { clip: '转向', min: -24, max: 24, initial: 0 },
       { clip: '踩踏', min: 0, max: 360, initial: 0 },
     ]
-    function read() {
-      write('车/parts.json', JSON.stringify({ parts, sliders }))
+    function read(flight?: unknown) {
+      write('车/parts.json', JSON.stringify({ parts, sliders, flight }))
       return scan(root)
     }
     const book = read()
     expect(book.errors).toEqual([])
     expect(book.entries[0].body).toContain('data-sliders=')
     expect(book.entries[0].body).toContain('Rear')
+    expect(book.entries[0].body).not.toContain('data-flight=')
+    const flight = {
+      frame: 'Front',
+      radius: 0.01,
+      pose: [0, 180],
+      views: [{ label: '正面', eye: [0, 1, 2], target: [0, 0, 0] }],
+    }
+    expect(read(flight).entries[0].body).toContain('data-flight=')
+    expect(read({ ...flight, frame: 'Lost' }).errors.join()).toContain('Lost')
+    expect(read({ ...flight, pose: [0, 361] }).errors.join()).toContain('漫游姿态')
+    expect(read({ ...flight, radius: 0 }).errors.length).toBeGreaterThan(0)
     parts[0].also[0] = 'Lost'
     expect(read().errors.join()).toContain('Lost')
     parts[0].also[0] = 'Front'

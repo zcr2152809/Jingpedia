@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 718" width="1120" height="1436" role="img" aria-labelledby="title desc">
+  <title id="title">2号出租屋平面图</title>
+  <desc id="desc">房门在下，阳台在上。房间宽210、深320，阳台开口宽105、深40。左、前、右斜三段都有窗，单位厘米。</desc>
+  <defs>
+    <pattern id="tile" width="30" height="30" patternUnits="userSpaceOnUse" x="154" y="90">
+      <rect width="30" height="30" fill="#e6f2f0"/>
+      <path d="M0 30V0H30" fill="none" stroke="#c4dedb"/>
+    </pattern>
+    <pattern id="oak" width="30" height="120" x="164" y="300" patternUnits="userSpaceOnUse">
+      <rect width="30" height="120" fill="#f6eee2"/>
+      <path d="M0 0V120M15 0V120M0 80H15M15 28H30" stroke="#e9decd" fill="none" stroke-width=".75"/>
+    </pattern>
+    <pattern id="cut" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+      <rect width="6" height="6" fill="#e4eaf0"/><path d="M0 0V6" stroke="#c7d2de" stroke-width="1.6"/>
+    </pattern>
+    <marker id="tick" orient="auto" markerUnits="userSpaceOnUse" refX="4" refY="4" markerWidth="8" markerHeight="8">
+      <path d="M.5 7.5L7.5.5" stroke="#3b5773" stroke-width="1.4"/>
+    </marker>
+    <style>
+      text {font: 15px 'Microsoft YaHei',sans-serif;fill:#233e57;text-anchor:middle}
+      .name {font-weight:600;font-size:18px}
+      .dim {fill:none;stroke:#6c8499;stroke-width:1;marker-start:url(#tick);marker-end:url(#tick)}
+      .guide {stroke:#9eacba;fill:none;stroke-width:.85}
+      .label {font-size:14px;fill:#48647d}
+      .call {fill:#99441d;font-weight:600}
+    </style>
+  </defs>
+  <rect width="560" height="718" rx="9" fill="#f9fbfe"/>
+  <path d="M154 260V90H379L424 160H339V200H349V260Z" fill="url(#tile)"/>
+  <path d="M164 300H374V620H164Z" fill="url(#oak)"/>
+  <path d="M339 160H424V260H349V200H339ZM164 260H209V300H164ZM314 260H374V300H314Z" fill="url(#cut)" stroke="#56697c" stroke-width="1.3"/>
+  <path d="M164 620V300H209V260H154M374 620V300H314V260H349V200H339V160H424M259 620H374" fill="none" stroke="#354959" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M154 260V90H379L424 160" fill="none" stroke="#236b8b" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M154 259V90H379L424 160" fill="none" stroke="#edfaff" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M164 260V100H373.54L412.11 160" stroke="#7baba9" fill="none"/>
+  <path d="M211 260H312M211 300H312" fill="none" stroke="#8598aa" stroke-dasharray="4 3"/>
+  <rect x="164" y="616.5" width="95" height="7" fill="#874638" rx="1"/>
+  <g class="guide">
+    <path d="M154 84V24M379 84V24M424 154V24M154 33H424M424 90H379M424 90V160" stroke-dasharray="3 3"/>
+    <path d="M148 90H46M148 260H90M158 300H90M158 620H46M164 629V688M259 629V661M374 626V688"/>
+    <path d="M430 160H470M355 200H470M380 260H470M385 90H470"/>
+    <path d="M158 260L140 239H122M343 200L370 228H394" />
+    <path d="M314 260V230M349 260V230M401 123L382 133H370"/>
+  </g>
+  <g class="dim">
+    <path d="M154 33H424"/><path d="M154 66H379"/><path d="M379 66H424"/>
+    <path d="M54 90V620"/><path d="M99 90V260"/><path d="M99 260V300"/><path d="M99 300V620"/>
+    <path d="M463 90V160"/><path d="M463 160V200"/><path d="M463 200V260"/>
+    <path d="M164 650H259"/><path d="M164 680H374"/>
+    <path d="M314 236H349"/>
+  </g>
+  <text x="289" y="24">270</text><text x="266" y="58">正面窗 225</text><text x="401" y="58">45</text>
+  <text x="30" y="360">530</text><text x="78" y="180">170</text><text x="79" y="285">40</text><text x="78" y="465">320</text>
+  <text x="484" y="130">70</text><text x="484" y="185">40</text><text x="484" y="235">60</text>
+  <text x="129" y="231">10</text><text x="385" y="222">10</text>
+  <text x="323" y="137" class="label">斜窗 ≈ 83.2</text>
+  <text x="377" y="182">85</text>
+  <text x="331" y="227" class="call">35</text>
+  <text x="185" y="285">45</text><text x="262" y="285">105</text><text x="344" y="285">60</text>
+  <text x="184" y="166" class="label">左</text><text x="184" y="185" class="label">窗</text>
+  <text x="253" y="180" class="name">阳台</text>
+  <text x="269" y="444" class="name">主房间</text><text x="269" y="469">6.72 m²</text>
+  <path d="M211 595V555M204 563L211 554L218 563" stroke="#3e6892" stroke-width="2" fill="none"/>
+  <text x="211" y="644">房门 95</text><text x="269" y="672">210</text>
+  <text x="513" y="694" class="label">单位 cm</text>
+</svg>

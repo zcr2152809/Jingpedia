@@ -2,6 +2,8 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { h } from '../lib/base.ts'
+import type { FlightConfig } from '../lib/components.ts'
+import type { mountFlight } from './flight.ts'
 type Part = {
   node: string
   also?: string[]
@@ -45,6 +47,10 @@ export async function openViewer(view: HTMLElement) {
   const events = new AbortController(),
     { signal } = events
   const parts: Part[] = JSON.parse(view.dataset.parts!)
+  let flight: ReturnType<typeof mountFlight> | undefined
+  const flightConfig: FlightConfig | undefined = view.dataset.flight
+    ? JSON.parse(view.dataset.flight)
+    : undefined
   const sliders: Slider[] | undefined = view.dataset.sliders
     ? JSON.parse(view.dataset.sliders)
     : undefined
@@ -133,7 +139,7 @@ export async function openViewer(view: HTMLElement) {
         paint()
       }
       set(spec.initial)
-      return { label, reset: () => set(spec.initial) }
+      return { label, set, value: () => input.valueAsNumber, reset: () => set(spec.initial) }
     })
     if (tracks) {
       player.update(0)
@@ -208,11 +214,12 @@ export async function openViewer(view: HTMLElement) {
       duration = 0,
       loop = true
     let selectedNode: T.Object3D | undefined
+    const eye = () => (flight?.active ? flight.camera : camera)
     function paint() {
       if (disposed) return
-      renderer.render(scene, camera)
+      renderer.render(scene, eye())
       pins.forEach((pin, i) => {
-        if (active !== i || !selectedNode) {
+        if (active !== i || !selectedNode || flight?.active) {
           pin.hidden = true
           return
         }
@@ -224,8 +231,8 @@ export async function openViewer(view: HTMLElement) {
         const p = parts[i]
         if (p.url) pin.onclick = () => location.assign(p.url!)
       })
-      view.dataset.camera = camera.position
-        .toArray()
+      view.dataset.camera = eye()
+        .position.toArray()
         .map((n) => n.toFixed(4))
         .join(',')
       view.dataset.pose = JSON.stringify(nodes.map((o) => o.quaternion.toArray()))
@@ -281,9 +288,10 @@ export async function openViewer(view: HTMLElement) {
       const w = Math.max(1, stage.clientWidth),
         height = Math.max(1, stage.clientHeight)
       camera.aspect = w / height
+      flight?.resize(camera.aspect)
       camera.updateProjectionMatrix()
       renderer.setSize(w, height, false)
-      if (tracks && atHome) fit()
+      if (tracks && atHome && !flight?.active) fit()
       else paint()
     }
     resizeCanvas()
@@ -295,6 +303,11 @@ export async function openViewer(view: HTMLElement) {
       q('button[data-act="' + act + '"]').onclick = fn
     }
     btn('reset', () => {
+      if (flight?.active) {
+        showPart(-1)
+        flight.reset()
+        return
+      }
       if (tracks) {
         for (const track of tracks) track.reset()
         player.update(0)
@@ -365,6 +378,7 @@ export async function openViewer(view: HTMLElement) {
     }
     visibility = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting
+      if (!visible) flight?.stop()
       schedule()
     })
     visibility.observe(stage)
@@ -412,6 +426,28 @@ export async function openViewer(view: HTMLElement) {
     })
     const belongs = (mesh: T.Object3D, ancestor: T.Object3D): boolean =>
       mesh === ancestor || (!!mesh.parent && belongs(mesh.parent, ancestor))
+    if (flightConfig && tracks) {
+      const { mountFlight } = await import('./flight.ts')
+      if (disposed) return
+      const sky = new T.Color(0xf1f7ff)
+      let saved: number[] = []
+      flight = mountFlight(
+        view,
+        findNode(flightConfig.frame),
+        flightConfig,
+        signal,
+        (inside) => {
+          orbit.enabled = !inside
+          scene.background = inside ? sky : null
+          if (inside) saved = tracks.map((t) => t.value())
+          tracks.forEach((t, i) => t.set((inside ? flightConfig.pose : saved)[i]))
+          player.update(0)
+          for (const [mesh, original] of meshes) mesh.visible = original
+          showPart(-1)
+        },
+        paint,
+      )
+    }
     function showPart(i: number, pickedNode = nodes[i]) {
       clearTint()
       active = i
@@ -512,7 +548,7 @@ export async function openViewer(view: HTMLElement) {
         )
         const visibleMeshes = [...meshes.keys()].filter((m) => m.visible)
         function pick(point: T.Vector2) {
-          ray.setFromCamera(point, camera)
+          ray.setFromCamera(point, eye())
           const hit = ray.intersectObjects(visibleMeshes, false)[0]
           // Pick the most specific part, even if the enclosing wheel is listed first.
           let part: T.Object3D | null = hit?.object ?? null
@@ -521,7 +557,7 @@ export async function openViewer(view: HTMLElement) {
         }
         const direct = pick(pointer)
         let part = direct
-        if (e.pointerType === 'touch' && tracks) {
+        if (e.pointerType === 'touch' && tracks && !flight?.active) {
           // Help fingers reach small repeated parts. Verify visibility along a second ray
           // and never take a tap from another, unrelated part in front of the target.
           let nearest = 11
