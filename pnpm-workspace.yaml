@@ -2,3 +2,5 @@ allowBuilds:
   esbuild: true
   sharp: true
   "@parcel/watcher": true
+  # FFmpeg is only used to generate local demo assets.
+  "@ffmpeg-installer/linux-x64": false
