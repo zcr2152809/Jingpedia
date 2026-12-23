@@ -41,7 +41,14 @@ export async function openViewer(view: HTMLElement) {
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('webgl2', { antialias: true, alpha: true })
   if (!context) throw Error('此环境无法启用 WebGL 2，请检查浏览器图形加速。')
-  const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    context,
+    alpha: true,
+    antialias: true,
+    // Keep millimetre-scale finishes distinct from their backing at room overview distances.
+    logarithmicDepthBuffer: !!view.dataset.flight,
+  })
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(40, 1, 0.01, 1000)
   const events = new AbortController(),
@@ -168,11 +175,22 @@ export async function openViewer(view: HTMLElement) {
     const nodes = groups.map((group) => group[0])
     const owners = new Map<T.Object3D, number>()
     groups.forEach((group, i) => group.forEach((node) => owners.set(node, i)))
-    const sun = new T.DirectionalLight(0xfff3d9, 2.6)
-    sun.position.set(4, 7, 8)
-    const fill = new T.DirectionalLight(0xd2eaff, 1.5)
-    fill.position.set(-5, 1, -3)
-    scene.add(new T.HemisphereLight(0xf7ffff, 0xffe4be, 2), sun, fill)
+    const flightFrame = flightConfig && findNode(flightConfig.frame)
+    const undersideParts = [...owners.keys()].filter((o) =>
+      Number.isFinite(o.userData.visibleBelowY),
+    )
+    const localEye = new T.Vector3()
+    if (flightFrame && Array.isArray(flightFrame.userData.interiorLights)) {
+      const { lightInterior } = await import('./interior-light.ts')
+      if (disposed) return
+      lightInterior(flightFrame, flightFrame.userData.interiorLights)
+    } else {
+      const sun = new T.DirectionalLight(0xfff3d9, 2.6)
+      sun.position.set(4, 7, 8)
+      const fill = new T.DirectionalLight(0xd2eaff, 1.5)
+      fill.position.set(-5, 1, -3)
+      scene.add(new T.HemisphereLight(0xf7ffff, 0xffe4be, 2), sun, fill)
+    }
     poster.hidden = load.hidden = true
     stage.append(canvas)
     status.textContent = ''
@@ -202,7 +220,7 @@ export async function openViewer(view: HTMLElement) {
       const pin = document.createElement('button')
       pin.className = 'pin'
       pin.textContent = p.label
-      pin.onclick = () => showPart(i)
+      pin.onclick = () => pickPart(i)
       stage.append(pin)
       signal.addEventListener('abort', () => pin.remove())
       return pin
@@ -217,9 +235,26 @@ export async function openViewer(view: HTMLElement) {
     const eye = () => (flight?.active ? flight.camera : camera)
     function paint() {
       if (disposed) return
+      if (flightFrame && undersideParts.length) {
+        // Compare against the tilted model's ceiling, including orbit and zoom.
+        // Layer 0 controls both rendering and raycasts without undoing manual hiding.
+        const y = flight?.active
+          ? -Infinity
+          : flightFrame.worldToLocal(localEye.copy(camera.position)).y
+        for (const part of undersideParts) {
+          const show = y < part.userData.visibleBelowY
+          if (part.layers.isEnabled(0) !== show)
+            part.traverse((o) => (show ? o.layers.enable(0) : o.layers.disable(0)))
+        }
+      }
       renderer.render(scene, eye())
       pins.forEach((pin, i) => {
-        if (active !== i || !selectedNode || flight?.active) {
+        if (
+          active !== i ||
+          !selectedNode ||
+          flight?.active ||
+          !selectedNode.layers.test(camera.layers)
+        ) {
           pin.hidden = true
           return
         }
@@ -426,14 +461,14 @@ export async function openViewer(view: HTMLElement) {
     })
     const belongs = (mesh: T.Object3D, ancestor: T.Object3D): boolean =>
       mesh === ancestor || (!!mesh.parent && belongs(mesh.parent, ancestor))
-    if (flightConfig && tracks) {
+    if (flightConfig && flightFrame && tracks) {
       const { mountFlight } = await import('./flight.ts')
       if (disposed) return
       const sky = new T.Color(0xf1f7ff)
       let saved: number[] = []
       flight = mountFlight(
         view,
-        findNode(flightConfig.frame),
+        flightFrame,
         flightConfig,
         signal,
         (inside) => {
@@ -447,6 +482,12 @@ export async function openViewer(view: HTMLElement) {
         },
         paint,
       )
+    }
+    function pickPart(i: number, pickedNode = nodes[i]) {
+      if (flightConfig && i >= 0 && active === i) {
+        for (const [mesh, visible] of meshes) mesh.visible = visible
+        showPart(-1)
+      } else showPart(i, pickedNode)
     }
     function showPart(i: number, pickedNode = nodes[i]) {
       clearTint()
@@ -508,7 +549,7 @@ export async function openViewer(view: HTMLElement) {
       b.addEventListener(
         'click',
         () => {
-          showPart(i)
+          pickPart(i)
           if (
             tracks &&
             stage.getBoundingClientRect().top <
@@ -583,7 +624,7 @@ export async function openViewer(view: HTMLElement) {
         }
         const picked = part ? owners.get(part)! : -1
         if (active >= 0 && picked < 0) for (const [m, v] of meshes) m.visible = v
-        showPart(picked, part ?? undefined)
+        pickPart(picked, part ?? undefined)
       },
       { signal },
     )
